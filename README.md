@@ -2,4 +2,11 @@
 
 # just-leo
 
-Created in [T3 Code](https://t3.codes).
+Léo's personal site and portfolio. People ask if it's Leonardo, Leon, Léonard or Léopold. It's just Léo.
+
+- Production: https://just-leo.dev
+- Hosting: Vercel project `just-leo` (team `leo-thiemards-projects`). Pushes to `main` deploy to production; pull requests get preview deployments.
+
+## Current state
+
+A static placeholder in `public/`, served as-is (`vercel.json`). The framework, architecture and design come next.
