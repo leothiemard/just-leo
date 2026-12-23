@@ -101,13 +101,26 @@ for (const look of ['', '?solid']) {
   });
 }
 
-test('left alone the page goes on building, and on a first visit the name comes second', async ({ page }) => {
+test('a visit opens on the cap, and left alone the page goes on to the name', async ({ page }) => {
   await page.goto('/');
-  await expect(id(page)).toHaveText(ID);
-  const name = await page.evaluate(() => GEO.NAME.id);
-  expect(await id(page).textContent()).not.toBe(name);
+  const [cap, name] = await page.evaluate(() => [GEO.THINGS[0].id, GEO.NAME.id]);
+  await expect(id(page)).toHaveText(cap);
   await expect(page.locator('html')).not.toHaveClass(/mine/);
   await expect(id(page)).toHaveText(name, { timeout: 15_000 });
+});
+
+test('a new visit opens on the cap again, and a page loaded again goes on to something else', async ({ page, context }) => {
+  await page.goto('/');
+  const cap = await page.evaluate(() => GEO.THINGS[0].id);
+  await expect(id(page)).toHaveText(cap);
+  await page.reload();
+  await expect(id(page)).not.toHaveText(cap);
+  await expect(id(page)).toHaveText(ID);
+  // another tab of the same browser
+  const again = await context.newPage();
+  await again.route('**/api/pieces', (route) => route.fulfill({ json: [] }));
+  await again.goto('/');
+  await expect(again.locator('#id')).toHaveText(cap);
 });
 
 test('a press on the page stops the building, and the word that builds hands the page back', async ({ page }) => {
@@ -313,13 +326,12 @@ test('what a visitor made survives a phone ending the page in the background', a
 });
 
 test('a mouse lying where a part used to be does not stop the building', async ({ page }) => {
-  // always the first thing, a square of bars, and then the name, which leaves this spot free, between two arms of the E
-  await page.addInitScript(() => { Math.random = () => 0; });
+  // the cap, and then the name, which leaves this spot free, in the crown of the cap
   await page.goto('/');
   await expect(id(page)).toHaveText(ID);
   const spot = await page.evaluate(() => {
     const [x, y, unit] = ['--cx', '--cy', '--u'].map((name) => parseFloat(document.documentElement.style.getPropertyValue(name)));
-    return [x, y + unit / 4];
+    return [x - 1.5 * unit, y - 4 * unit];
   });
   await page.mouse.move(...spot);
   await expect(page.locator('#bench')).toHaveClass(/near/);

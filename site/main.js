@@ -347,8 +347,8 @@
 
   // Left alone, the page goes on building: one thing, a pause, the next. A press on the page, a part taken or a key
   // stops that, and the page stays as it is left. The word that builds hands the page back.
-  // A thing stands long enough to be looked at, and for a visitor to take a part before it goes.
-  const FIRST = 5000, HOLD = 14000;
+  // A thing stands about as long as it takes to look over the page, and to take a part before it goes.
+  const FIRST = 5000, HOLD = 7000;
   let auto = !calm(), autoTimer = 0;
   let awaited = '';  // the id of a thing that was asked for and is being looked up
   let stood = false; // a thing was asked for by its id, and stands until something else is built
@@ -472,7 +472,6 @@
 
   // The next thing to build. Every one comes round before any comes twice.
   let bag = null;
-  const fresh = !GEO.get('last');
   function next() {
     if (!bag || !bag.length) {
       const all = bag ? [...THINGS, NAME] : THINGS.filter((f) => f !== fig);
@@ -480,9 +479,9 @@
         const j = Math.floor(Math.random() * (i + 1));
         [all[i], all[j]] = [all[j], all[i]];
       }
-      // The page opens on something else. On a first visit the name comes straight after it, and where nothing
-      // moves by itself too; on later visits it is the third, fourth or fifth thing.
-      if (!bag && fig !== NAME) all.splice(fresh || calm() ? 0 : 1 + Math.floor(Math.random() * 3), 0, NAME);
+      // The page opens on something else. On a new visit the name comes straight after it, and where nothing
+      // moves by itself too; on a page loaded again it is the third, fourth or fifth thing.
+      if (!bag && fig !== NAME) all.splice(begins || calm() ? 0 : 1 + Math.floor(Math.random() * 3), 0, NAME);
       if (all[0] === fig) all.push(all.shift());
       bag = all;
     }
@@ -518,7 +517,7 @@
     const places = parts.map((p) => { const [x, y, r] = rest(p); return [x, y, upright(r)]; });
     return GEO.keep({ id, t: Date.now(), p: places, order: order() });
   }
-  // Where the parts are is kept too: the next visit goes on from there.
+  // Where the parts are is kept too: loaded again, the page goes on from there.
   function note() {
     GEO.set('at', { id: finalId(), p: parts.map((p) => { const [x, y, r] = rest(p); return [x, y, upright(r)]; }), order: order() });
   }
@@ -527,6 +526,7 @@
     get: () => { try { return sessionStorage.getItem('geo:mine'); } catch (e) { return null; } },
     set: (whose) => { try { sessionStorage.setItem('geo:mine', whose); } catch (e) { /* no storage, no memory */ } },
   };
+  const begins = tab.get() === null; // a new visit: nothing was left in this tab
   function save() {
     note();
     tab.set(moved ? 'moved' : own || stood || (!auto && !calm()) ? '1' : '');
@@ -807,16 +807,16 @@
   measure();
   const others = THINGS.filter((f) => f.id !== GEO.get('last'));
   const wanted = asked();
-  const first = wanted || others[Math.floor(Math.random() * others.length)];
+  // A visit opens on the cap, a page loaded again on something else.
+  const first = wanted || (begins ? THINGS[0] : others[Math.floor(Math.random() * others.length)]);
   // A thing asked for by its id is left standing.
   if (wanted) { auto = false; stood = true; }
   turns();
-  // A visit goes on from where the last one stopped, so the page never opens twice the same way.
-  // It does not open on the name.
+  // Loaded again, the page goes on from where it stopped. It does not open on the name.
   const left = GEO.get('at');
   const usable = GEO.valid(left) && left.id !== NAME.id;
   const theirs = usable && !wanted && tab.get();
-  if (usable && (theirs || !calm())) {
+  if (theirs || (usable && !begins && !calm())) {
     measure(left.p);
     left.p.forEach(([x, y, r], i) => { parts[i].x = x; parts[i].y = y; parts[i].r = r; });
     restack((left.order || NAME.order).map((i) => parts[i]));
