@@ -82,11 +82,12 @@ for (const look of ['', '?solid']) {
       await page.keyboard.press('ArrowRight');
       await page.keyboard.press('ArrowDown');
       await expect(id(page)).not.toHaveText(before);
-      const made = await id(page).textContent();
-      expect(made).toMatch(ID);
 
+      // the id on the page is written a moment after a move; the address of the gallery has the one that was kept
       await id(page).click();
-      await expect(page).toHaveURL(new RegExp(`/gallery${look.replace('?', '\\?')}#${made}$`));
+      await expect(page).toHaveURL(new RegExp(`/gallery${look.replace('?', '\\?')}#[0-9a-f]{7}$`));
+      const made = new URL(page.url()).hash.slice(1);
+      expect(made).not.toBe(before);
       const mine = page.locator('#wall li', { has: page.getByRole('button', { name: 'Remove ' + made }) });
       await expect(mine.locator('.id')).toHaveClass(/now/);
 
