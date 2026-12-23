@@ -1,8 +1,11 @@
 # just-leo
 
-Léo's personal site and portfolio. The name is the joke: people ask whether the name is Leonardo, Leon, Léonard or Léopold, and the answer is "It's just Léo."
+The site at just-leo.dev. `README.md` covers how to run, build, test and deploy it, and the layout.
 
-- Domains: `just-leo.dev` is the primary (bought on Vercel). `just-leo.ch` (bought on Infomaniak) and both `www` hosts redirect 308 to it.
-- Vercel: project `just-leo`, team `leo-thiemards-projects`, linked to GitHub `leothiemard/just-leo`. `main` deploys to production.
-- Right now the site is a static placeholder in `public/` with `noindex`. Remove `noindex` at launch.
-- Architecture and design are still to be decided. Don't pick a framework without Léo.
+- `site/` is written by hand. Edit those files directly and keep them working when served as they are, without the build. Anything done to them for production (inlining, hashes, the security policy, preview tags) belongs in `scripts/build.mjs`.
+- The site and its build have no dependencies; the two packages serve the tests. A dependency, a framework or a request to another site is the maintainers' decision: ask first.
+- The words and the look of the pages are settled. Change them only when asked.
+- `noindex` stays in every page until the maintainers launch the site.
+- A push to `main` goes live. Before one, run `npm run build`, `npm test` and `npm run validate`.
+- The pages must keep working with scripts off, with storage blocked, and under their content security policy. Scripts set styles through `element.style`; a `style` attribute or an inline handler in markup is blocked.
+- After changing the icon in the page heads or the drawing in `<noscript>`, run `node scripts/images.mjs` and commit the pictures it writes.
