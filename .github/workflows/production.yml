@@ -18,7 +18,8 @@ jobs:
   live:
     name: browser tests on the live site
     if: github.event_name == 'workflow_dispatch' || github.event.client_payload.environment == 'production'
-    runs-on: ubuntu-latest
+    # The same choice as in checks.yml. No pull request starts this workflow, so it needs no condition for forks.
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7

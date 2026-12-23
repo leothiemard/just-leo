@@ -12,10 +12,14 @@ concurrency:
   group: checks-${{ github.ref }}
   cancel-in-progress: true
 
+# runs-on: the repository variable CI_RUNNER, or GitHub's own runners while it is not set. `boat` runs a job on a
+# fresh virtual machine at boat.dev, deleted after it. A pull request from a fork always gets GitHub's runners.
+# That holds for this file only, and a fork can change it in its pull request: what refuses it then is Boat, which
+# takes no job from a public repository. Leave that setting off (`boat ci public leothiemard`).
 jobs:
   build:
     name: build and markup
-    runs-on: ubuntu-latest
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
@@ -26,11 +30,16 @@ jobs:
       # Before anything is installed: the build and its checks need Node and nothing else.
       - run: npm run build
       - run: npm ci
+      # The HTML checker needs Java 17, and Boat's machines come with 11.
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 17
       - run: npm run validate
 
   browsers:
     name: browser tests
-    runs-on: ubuntu-latest
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
