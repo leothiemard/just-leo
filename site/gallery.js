@@ -103,9 +103,11 @@
     }
   }
   // The rows can bring a scroll bar, and that takes its room from them: then they are laid once more.
+  // Not when there is more room again: smaller rows may do without the bar, and it would come and go for good.
+  const again = () => { if (root.clientWidth < W) lay(); };
   function fit() {
     lay();
-    if (root.clientWidth !== W) lay();
+    again();
   }
 
   function show() {
@@ -122,6 +124,8 @@
   if (now) now.closest('li').scrollIntoView({ block: 'center' });
 
   window.addEventListener('resize', fit);
+  // a bar with a style of its own takes its room a moment later
+  new ResizeObserver(() => requestAnimationFrame(again)).observe(root);
   window.addEventListener('pagehide', () => { if (gone.size) GEO.drop(gone); });
   // Come back to with the browser's own button, the page may be as it was left.
   window.addEventListener('pageshow', (e) => { if (e.persisted) show(); });
