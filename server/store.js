@@ -5,6 +5,7 @@
 // transaction. redis.js does it over the network, memory.js for the preview server and the tests.
 
 const PLACES = ['waiting', 'public', 'refused'];
+// Should someone fill up what waits, delete the key production:waiting in the database.
 const LIMIT = { day: 24, waiting: 500 };
 
 export function store(run, prefix) {
