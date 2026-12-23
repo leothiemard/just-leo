@@ -43,7 +43,8 @@ BASE_URL=https://just-leo.dev npm test   # the same tests against the live site
   fonts, and nothing from anywhere else. The page, the gallery and the review page may ask a server for something,
   and only this site's own.
 - Pages are served without `.html`, and links are rewritten to match. The old addresses redirect.
-- The canonical address and the tags for link previews are added.
+- The canonical address and the tags for link previews are added. The address of the preview picture carries a hash of
+  its content, so that apps which kept an old one fetch it again.
 
 The `?v=` numbers in `site/` only matter when `site/` is served as it is; the build leaves them out.
 
