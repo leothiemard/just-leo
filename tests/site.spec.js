@@ -343,6 +343,12 @@ test('an address that leads nowhere gets the 404 page, in the same dress', async
   expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).not.toBe('rgba(0, 0, 0, 0)');
 });
 
+test('the preview server outlives an address it cannot read', async ({ request }) => {
+  test.skip(Boolean(process.env.BASE_URL), 'only the preview server');
+  expect((await request.get('/%')).status()).toBe(400);
+  expect((await request.get('/')).status()).toBe(200);
+});
+
 test('answers with the headers the site relies on', async ({ request }) => {
   const home = await request.get('/');
   const html = await home.text();

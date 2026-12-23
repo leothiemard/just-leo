@@ -32,8 +32,14 @@ function headersFor(path) {
 const isFile = (file) => existsSync(file) && statSync(file).isFile();
 
 createServer((req, res) => {
-  const url = new URL(req.url, 'http://localhost');
-  const path = normalize(decodeURIComponent(url.pathname));
+  let url, path;
+  try {
+    url = new URL(req.url, 'http://localhost');
+    path = normalize(decodeURIComponent(url.pathname));
+  } catch { // such as /%
+    res.writeHead(400).end();
+    return;
+  }
   const head = headersFor(path);
 
   // /gallery.html is /gallery, and /index is /
