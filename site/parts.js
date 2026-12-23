@@ -139,7 +139,8 @@ const GEO = (() => {
 
   // The page follows the visitor's own setting until they choose otherwise. The choice is kept for both versions.
   const scheme = matchMedia('(prefers-color-scheme: dark)');
-  const stored = () => { try { return localStorage.getItem('geo:theme'); } catch (e) { return null; } };
+  let chosen = null; // the choice, in a browser that keeps nothing: it lasts until the page is left
+  const stored = () => { if (chosen) return chosen; try { return localStorage.getItem('geo:theme'); } catch (e) { return null; } };
   const dark = () => { const t = stored(); return t === 'dark' || (t !== 'light' && scheme.matches); };
   function dress() {
     const el = document.documentElement, t = stored();
@@ -151,10 +152,12 @@ const GEO = (() => {
   }
   function flip() {
     const want = dark() ? 'light' : 'dark';
+    // choosing what the device says anyway means following it again
+    const own = (want === 'dark') === scheme.matches ? null : want;
+    chosen = null;
     try {
-      // choosing what the device says anyway means following it again
-      if ((want === 'dark') === scheme.matches) localStorage.removeItem('geo:theme'); else localStorage.setItem('geo:theme', want);
-    } catch (e) { return; }
+      if (own) localStorage.setItem('geo:theme', own); else localStorage.removeItem('geo:theme');
+    } catch (e) { chosen = own; }
     const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (document.startViewTransition && !still) document.startViewTransition(dress); else dress();
   }

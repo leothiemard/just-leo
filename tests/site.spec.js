@@ -160,6 +160,21 @@ test('works when nothing can be stored', async ({ page }) => {
   await expect(page.locator('#wall li:not(.blank)')).toHaveCount(await page.evaluate(() => GEO.THINGS.length + 1));
 });
 
+test('light and dark can be chosen when nothing can be stored', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(window, 'localStorage', { get() { throw new DOMException('The operation is insecure.', 'SecurityError'); } });
+  });
+  await still(page);
+  await page.goto('/');
+  const toggle = page.getByRole('button', { name: 'Dark mode' });
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('html')).toHaveClass(/dark/);
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.locator('html')).not.toHaveClass(/dark/);
+});
+
 test.describe('without scripts', () => {
   test.use({ javaScriptEnabled: false });
 
