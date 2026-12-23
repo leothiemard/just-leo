@@ -137,6 +137,19 @@ test('a page a visitor has changed is still theirs after a reload', async ({ pag
   await expect(id(page)).toHaveText(made);
 });
 
+test('the page stops building by itself when less motion is asked for halfway', async ({ page }) => {
+  await page.goto('/');
+  await expect(id(page)).toHaveText(ID);
+  await expect(page.locator('html')).not.toHaveClass(/mine/);
+  await still(page);
+  await expect(page.locator('html')).toHaveClass(/mine/);
+  await expect(page.locator('#bench')).not.toHaveClass(/working/);
+  const standing = await id(page).textContent();
+  // longer than the page waits before it builds the next thing
+  await page.waitForTimeout(5500);
+  await expect(id(page)).toHaveText(standing);
+});
+
 test('an old address of the gallery still leads there, with its look and its picture', async ({ page, request }) => {
   const answer = await request.get('/gallery.html?solid', { maxRedirects: 0 });
   expect(answer.status()).toBe(308);

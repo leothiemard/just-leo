@@ -364,6 +364,8 @@
     moved = true;
     stay();
   }
+  // asked for less motion halfway through a visit, the page stops too
+  still.addEventListener('change', () => { if (calm()) stay(); });
   // the wait before the next thing
   function idle(ms) {
     clearTimeout(autoTimer);
