@@ -3,7 +3,7 @@
 
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import '../site/shape.js';
-import { LIMIT, store } from './store.js';
+import { store } from './store.js';
 
 const { places, bounds, hash } = SHAPE;
 const MOST = 40;     // units a piece may be wide or high: it still fits a phone
@@ -26,10 +26,15 @@ function fits(p) {
 }
 
 // Pushes are counted by visitor without keeping an address: only a code made from it, which runs out after a day.
-// The last half of an IPv6 address is the visitor's own to change, so it is left out.
+// Of an IPv6 address only the first 56 bits count: the rest is often a whole household's to change as it likes.
+function network(address) {
+  if (!address.includes(':') || address.includes('.')) return address.split(':').at(-1);
+  const [head, tail = ''] = address.split('::').map((part) => part.split(':').filter(Boolean));
+  const groups = [...head, ...Array(Math.max(0, 8 - head.length - tail.length)).fill('0'), ...tail];
+  return groups.slice(0, 4).map((group) => group.padStart(4, '0')).join('').slice(0, 14).toLowerCase();
+}
 function visitor(request, secret) {
-  const address = (request.headers.get('x-forwarded-for') ?? '').split(',')[0].trim();
-  const part = address.includes(':') ? address.split(':').slice(0, 4).join(':') : address;
+  const part = network((request.headers.get('x-forwarded-for') ?? '').split(',')[0].trim());
   return createHmac('sha256', secret).update(part).digest('hex').slice(0, 24);
 }
 
@@ -60,9 +65,10 @@ export function answers({ run, prefix, secret, reviewKey }) {
   return {
     pieces: {
       // The answer is kept close to the visitors for a minute, and for a day in case the database is away.
-      GET: guarded(async () => say(200,
-        (await pieces.list('public')).slice(0, LIMIT.shown).map(({ id, p }) => ({ id, p })),
-        'public, s-maxage=60, stale-while-revalidate=600, stale-if-error=86400')),
+      // An address with something added to it would go past that, so it gets nothing.
+      GET: guarded(async (request) => (new URL(request.url).search ? say(400, { error: 'no such list' }) : say(200,
+        (await pieces.list('public')).map(({ id, p }) => ({ id, p })),
+        'public, s-maxage=60, stale-while-revalidate=600, stale-if-error=86400'))),
 
       POST: guarded(async (request) => {
         const p = (await json(request))?.p;

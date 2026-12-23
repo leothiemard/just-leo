@@ -3,6 +3,7 @@
 // and on any request that leaves the site. What visitors pushed is left out of the gallery, except in the tests about it.
 
 import { test as base, expect } from '@playwright/test';
+import '../site/shape.js';
 
 const ID = /^[0-9a-f]{7}$/;
 
@@ -458,13 +459,13 @@ test.describe('pushing', () => {
   test('what a visitor pushes waits, and hangs for everyone once it is merged', async ({ page, browser, request }) => {
     await page.unroute('**/api/pieces');
     const made = await make(page);
-    await page.getByRole('button', { name: 'Push ' + made }).click();
-    await expect(page.locator('#wall li').first().locator('.state')).toHaveText('pending');
+    await page.getByRole('button', { name: 'push ' + made }).click();
+    await expect(page.locator('#wall li').first().locator('.state')).toHaveText('pushed');
     await expect.poll(() => page.evaluate(() => GEO.kept()[0].sent)).toBe(true);
     expect(await shown(request)).not.toContain(made);
     await page.reload();
-    await expect(page.locator('#wall li').first().locator('.state')).toHaveText('pending');
-    await expect(page.getByRole('button', { name: 'Push ' + made })).toHaveCount(0);
+    await expect(page.locator('#wall li').first().locator('.state')).toHaveText('pushed');
+    await expect(page.getByRole('button', { name: 'push ' + made })).toHaveCount(0);
 
     // behind the gallery
     await page.goto('/review');
@@ -474,11 +475,11 @@ test.describe('pushing', () => {
     await expect(page.getByRole('button', { name: 'undo ' + made })).toBeFocused();
     expect(await shown(request)).toContain(made);
 
-    // the maker sees it once, as pushed
+    // the maker sees it once, as merged
     await page.goto('/gallery');
     const cells = page.locator('#wall li', { has: page.getByText(made, { exact: true }) });
     await expect(cells).toHaveCount(1);
-    await expect(cells.locator('.state')).toHaveText('pushed');
+    await expect(cells.locator('.state')).toHaveText('merged');
 
     // someone else sees it before the things, and can open the page on it
     const other = await browser.newContext();
@@ -486,7 +487,7 @@ test.describe('pushing', () => {
     await still(theirs);
     await theirs.goto('/gallery');
     const link = theirs.locator('#wall a', { hasText: made });
-    await expect(link).toContainText('pushed');
+    await expect(link).toContainText('merged');
     await link.click();
     await expect(theirs.locator('#id')).toHaveText(made);
     await other.close();
@@ -512,11 +513,37 @@ test.describe('pushing', () => {
     expect(said).toEqual([...Array(24).fill(202), 429]);
   });
 
+  test('a household that changes its address is still one visitor', async ({ request }, { project, retry }) => {
+    const home = `2001:db8:${project.name.length}${retry}:ab`;
+    const said = [];
+    for (let i = 0; i < 25; i++) said.push((await push(request, piece(), { 'X-Forwarded-For': i % 2 ? `${home}${10 + i}::${i}` : `${home}${10 + i}:1:2:3:${i}` })).status());
+    expect(said.at(-1)).toBe(429);
+    expect((await push(request, piece(), { 'X-Forwarded-For': `2001:db8:${project.name.length}${retry}:cd01::1` })).status()).toBe(202);
+  });
+
+  test('a review says where a piece went, and brings it back', async ({ page, request }) => {
+    const { id: made } = await (await push(request, piece(), { 'X-Forwarded-For': 'review' + Math.random() })).json();
+    await page.goto('/review');
+    await page.getByLabel('key').fill('preview');
+    await page.keyboard.press('Enter');
+    const cell = page.locator('#waiting li', { hasText: made });
+    for (const [way, said, gone] of [['merge', 'merged', false], ['close', 'closed', true]]) {
+      await cell.getByRole('button', { name: way + ' ' + made }).click();
+      await expect(cell.locator('span.state')).toHaveText(said);
+      await expect(cell).toHaveClass(gone ? /gone/ : /^(?!.*gone)/);
+      expect((await shown(request)).includes(made)).toBe(!gone);
+      await cell.getByRole('button', { name: 'undo ' + made }).click();
+      await expect(cell.getByRole('button')).toHaveCount(2);
+      await expect(cell).not.toHaveClass(/gone/);
+      expect(await shown(request)).not.toContain(made);
+    }
+  });
+
   test('a push that does not get through can be tried again', async ({ page }) => {
     const made = await make(page);
     await page.route('**/api/pieces', (route) => route.abort());
-    await page.getByRole('button', { name: 'Push ' + made }).click();
-    const again = page.getByRole('button', { name: 'Push again: ' + made });
+    await page.getByRole('button', { name: 'push ' + made }).click();
+    const again = page.getByRole('button', { name: 'retry ' + made });
     await expect(again).toHaveText('retry');
     await page.unroute('**/api/pieces');
     await again.click();
@@ -535,6 +562,7 @@ test('the server takes only pieces, and lets nobody review without the key', asy
     expect((await request.get('/api/review', { headers })).status()).toBe(401);
     expect((await request.post('/api/review', { headers, data: { id: '0000000', to: 'public' } })).status()).toBe(401);
   }
+  expect((await request.get('/api/pieces?new')).status()).toBe(400);
   const list = await (await request.get('/api/pieces')).json();
   for (const f of list) expect(Object.keys(f).sort()).toEqual(['id', 'p']);
 });
@@ -557,6 +585,34 @@ test('the gallery does not wait for a slow server, and does without one that fai
   await page.route('**/api/pieces', (route) => route.abort());
   await page.reload();
   await expect(pictures).toHaveCount(things);
+});
+
+test('the gallery is found again where it was left, with what others pushed in it', async ({ page }) => {
+  const list = [...Array(9)].map(piece).map((p) => ({ id: SHAPE.hash(p), p }));
+  await page.route('**/api/pieces', async (route) => { await new Promise((done) => setTimeout(done, 80)); await route.fulfill({ json: list }); });
+  await page.goto('/gallery');
+  const lastId = list.at(-1).id;
+  const last = page.locator('#wall li', { hasText: lastId });
+  await expect(last).toBeAttached();
+  await page.evaluate(() => scrollTo(0, 900));
+  await page.waitForTimeout(300); // the browser notes the place a moment later
+  await page.reload();
+  await expect(last).toBeAttached();
+  await expect.poll(() => page.evaluate(() => Math.round(scrollY))).toBe(900);
+  // from someone else's piece, back to where it hangs
+  await last.getByRole('link').click();
+  await expect(id(page)).toHaveText(lastId);
+  await id(page).click();
+  await expect(last).toBeInViewport();
+});
+
+test('what others pushed leads nowhere when nothing can be stored', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(window, 'localStorage', { get() { throw new DOMException('The operation is insecure.', 'SecurityError'); } });
+  });
+  await page.route('**/api/pieces', (route) => route.fulfill({ json: [{ id: 'abcdef0', p: piece() }] }));
+  await page.goto('/gallery');
+  await expect(page.locator('#wall li', { hasText: 'abcdef0' }).locator('a')).not.toHaveAttribute('href');
 });
 
 test.describe('without scripts', () => {

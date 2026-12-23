@@ -3,7 +3,7 @@
 The source of [just-leo.dev](https://just-leo.dev), a personal site: a name, a role, three links, and eight loose
 parts to build things with.
 
-It is plain HTML, CSS and JavaScript, written by hand, with one small function behind the gallery. There is no
+It is plain HTML, CSS and JavaScript, written by hand, with two small functions behind the gallery. There is no
 framework, and building it needs Node and nothing else. The site is not launched yet, so its pages still ask search engines to leave them out.
 
 ## Run it
@@ -59,17 +59,18 @@ and is run by hand when a font is replaced.
 ## What visitors push
 
 What a visitor builds is kept in their own browser and hangs in their own gallery. `push`, under a picture there,
-sends a copy to the site: eight places and turns, no words and no name. It is `pending` until it is let through at
-`/review`, and then it hangs in everyone's gallery as `pushed`.
+sends a copy to the site: eight places and turns, no words and no name. There it says `pushed`. Once it is let through at `/review` it hangs
+in everyone's gallery, and says `merged`.
 
 - `/review` asks for a key once and keeps it in the browser. `merge` lets a piece through, `close` refuses it,
   `revert` takes it down again, and each can be undone until the page is left. A piece that was refused does not
   come back by being pushed again. The public list is cached, so a change can take some minutes to show.
 - The server works out the id itself, with the same file as the pages (`site/shape.js`), and takes nothing but
   eight places that fit a phone. A visitor can push 24 pieces a day. They are counted by a code made from their
-  address, which runs out after a day; the address is not kept.
-- The pages never wait for it. If the server is slow, what others pushed hangs last; if it is away, the gallery is
-  what it was before.
+  address, which runs out after a day; the address is not kept. No more than 500 pieces wait at a time: should
+  someone fill that up, delete the key `production:waiting` in the database.
+- The gallery hangs with the list this browser got last time, and puts what is new since then at the end. A first
+  visit waits for the list, 300 ms at most. Without an answer the gallery is what it was before.
 - The pieces are in Upstash Redis, reached over its REST API without a client library. `api/` needs three
   variables on Vercel: `KV_REST_API_URL` and `KV_REST_API_TOKEN`, which come with the database, and `REVIEW_KEY`,
   a long random word. Production and previews keep their pieces apart in the same database.
@@ -115,7 +116,7 @@ GitHub Actions runs two workflows:
 ```
 site/                 the site, as written
   index.html          the page
-  gallery.html        everything the parts can be, and what a visitor made
+  gallery.html        what this visitor made, what others pushed, and everything the parts can be
   404.html
   style.css           all pages
   review.html         behind the gallery: letting through what visitors pushed

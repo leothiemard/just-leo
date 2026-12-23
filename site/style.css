@@ -348,6 +348,7 @@ a, button {
 .wall .state { position: absolute; right: var(--in); bottom: calc(var(--in) - 3px); padding: 0; font: inherit; background: none; }
 .wall li > .state { right: calc(var(--in) + 27px); }
 .wall button.state { background: linear-gradient(currentColor, currentColor) 0 100% / 100% 1px no-repeat; }
+.wall button.state:disabled { opacity: 0.4; }
 .wall button.state[aria-disabled] { background-size: 0 1px; cursor: default; }
 .wall button.state::after { content: ""; position: absolute; inset: -14px -2px -14px -12px; }
 .gone .state { visibility: hidden; }
@@ -390,8 +391,8 @@ a, button {
   .line { font-size: 20px; }
 }
 
-/* two cells across leave little room for the word and the id */
-@media (max-width: 350px) {
+/* two cells across leave little room for the words and the id */
+@media (max-width: 380px) {
   .wall li { font-size: 11px; letter-spacing: -0.04em; }
   .wall li > .state { right: calc(var(--in) + 19px); }
 }
@@ -406,6 +407,7 @@ a, button {
 .review .wall:empty { display: none; }
 .review .wall li > .state { right: var(--in); }
 .review .wall li > .state:has(+ .state) { right: calc(var(--in) + 7ch); }
+.review .wall span.state:has(+ .state) { right: calc(var(--in) + 6ch); }
 .review .gone .state { visibility: visible; }
 
 @media (prefers-reduced-motion: reduce) {

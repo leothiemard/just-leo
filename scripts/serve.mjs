@@ -64,7 +64,7 @@ createServer(async (req, res) => {
 
   const answer = api[path.replace(/^\/api\//, '')]?.[req.method];
   if (path.startsWith('/api/') && answer) {
-    await call(answer, req, res, head);
+    await call(answer, req, res, head).catch(() => res.destroy()); // such as a visitor who left halfway
     return;
   }
 

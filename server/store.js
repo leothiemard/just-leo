@@ -5,7 +5,7 @@
 // transaction. redis.js does it over the network, memory.js for the preview server and the tests.
 
 const PLACES = ['waiting', 'public', 'refused'];
-export const LIMIT = { day: 24, waiting: 500, shown: 100 };
+const LIMIT = { day: 24, waiting: 500 };
 
 export function store(run, prefix) {
   const key = (name) => `${prefix}:${name}`;

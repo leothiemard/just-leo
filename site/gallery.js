@@ -3,8 +3,9 @@
   'use strict';
 
   const { solid, THINGS, NAME } = GEO;
-  const PATIENCE = 300; // ms the page waits for what others pushed, before it hangs the rest without
+  const PATIENCE = 300; // ms a first visit waits for what others pushed
   const sheet = WALL.sheet(document.getElementById('wall'));
+  const say = document.getElementById('say');
   const page = './' + (solid ? '?solid' : '');
   document.getElementById('home').href = page;
   document.getElementById('close').href = page;
@@ -12,8 +13,10 @@
   // The way to the page that sends and gets pieces. Nothing here depends on it: any failure is only "no".
   const ask = async (options) => fetch('/api/pieces', { signal: AbortSignal.timeout(10_000), ...options });
 
+  const up = new Set(); // the ids that hang here
   function hang(f) {
     const cell = sheet.hang(f);
+    up.add(f.id);
     cell.a.href = page + '#' + f.id;
     if (location.hash === '#' + f.id) cell.id.classList.add('now');
     return cell;
@@ -28,15 +31,25 @@
     return el;
   };
 
-  let others = null; // not heard yet
-  const heard = solid ? Promise.resolve([]) : ask()
+  let others = GEO.others(); // as this browser last heard it
+  let linked = true;         // the page can be opened on them: it finds them in what is stored
+  const heard = solid ? Promise.resolve() : ask()
     .then((answer) => (answer.ok ? answer.json() : Promise.reject(answer.status)))
-    .then((list) => (GEO.set('others', list), Array.isArray(list) ? list.filter(GEO.valid) : []))
-    .catch(() => GEO.others());
+    .then((list) => {
+      linked = GEO.set('others', list);
+      others = Array.isArray(list) ? list.filter(GEO.valid) : [];
+    })
+    .catch(() => {}); // then what was heard before will do
 
+  // Those that do not hang here yet.
   function hangOthers() {
     letThrough();
-    for (const f of others) if (!own.some(({ id }) => id === f.id)) hang(f).a.append(word('pushed'));
+    for (const f of others) {
+      if (up.has(f.id)) continue;
+      const { a } = hang(f);
+      if (!linked) a.removeAttribute('href');
+      a.append(word('merged'));
+    }
   }
 
   /* ---------- what the visitor made ---------- */
@@ -48,28 +61,29 @@
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'state';
-    const say = (text, label, over) => {
+    const offer = (text, over) => {
       button.textContent = text;
-      button.setAttribute('aria-label', `${label} ${f.id}`);
+      button.setAttribute('aria-label', `${text} ${f.id}`);
       // not taken away, nor really disabled: it may have the keyboard
       if (over) button.setAttribute('aria-disabled', 'true'); else button.removeAttribute('aria-disabled');
     };
-    say('push', 'Push', false);
+    offer('push', false);
     button.addEventListener('click', async () => {
       if (button.hasAttribute('aria-disabled')) return;
-      say('pending', 'Pending:', true);
+      offer('pushed', true);
       cell.li.classList.add('sent');
-      const status = await ask({ method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ p: f.p }) })
+      const status = await ask({ method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ p: f.p }) })
         .then((answer) => answer.status, () => 0);
       if (status === 202) {
         f.sent = true;
         GEO.send(f.id);
-        return;
+      } else {
+        cell.li.classList.remove('sent');
+        if (status === 400) offer('too big', true);
+        else if (status === 429) offer('limit', true); // enough for a day
+        else offer('retry', false);
       }
-      cell.li.classList.remove('sent');
-      if (status === 400) say('too big', 'Too big to push:', true);
-      else if (status === 429) say('tomorrow', 'Enough for today, push tomorrow:', true);
-      else say('retry', 'That did not work. Push again:', false);
+      say.textContent = `${button.textContent} ${f.id}`;
     });
     return button;
   }
@@ -78,14 +92,14 @@
   function letThrough() {
     for (const { id, li } of own) {
       const state = li.querySelector('.state');
-      if (state && others.some((f) => f.id === id)) state.replaceWith(word('pushed'));
+      if (state && others.some((f) => f.id === id)) state.replaceWith(word('merged'));
     }
   }
 
   function hangOwn(f) {
     const cell = hang(f);
     own.push({ id: f.id, li: cell.li });
-    if (f.sent) cell.li.append(word('pending'));
+    if (f.sent) cell.li.append(word('pushed'));
     else if (!solid) cell.li.append(pusher(f, cell));
 
     const off = document.createElement('button');
@@ -117,21 +131,21 @@
 
   function show() {
     sheet.clear();
+    up.clear();
     own = [];
     for (const f of GEO.kept()) hangOwn(f);
-    if (others) hangOthers();
+    hangOthers();
     for (const f of [...THINGS, NAME]) hang(f);
     WALL.fit();
   }
 
-  // Heard in time, what others pushed hangs before the things. Later it goes to the end, so that nothing on the page moves.
-  const late = new Promise((done) => setTimeout(done, PATIENCE));
-  Promise.race([heard.then((list) => { others = list; }), late]).then(() => {
-    const inTime = others;
-    show();
-    open();
-    if (!inTime) heard.then(() => { hangOthers(); WALL.fit(); });
-  });
+  // The page hangs at once with what this browser heard before, so that the browser finds its place again. What is new
+  // since then goes to the end, where it moves nothing, and hangs in its place the next time.
+  // Only a first visit, which has no place to find and has heard nothing yet, waits a moment to have it in its place.
+  const first = !solid && !GEO.get('others') && performance.getEntriesByType('navigation')[0]?.type === 'navigate';
+  const begin = () => { show(); open(); };
+  const hung = first ? Promise.race([heard, new Promise((done) => setTimeout(done, PATIENCE))]).then(begin) : begin();
+  Promise.all([heard, hung]).then(() => { hangOthers(); WALL.fit(); });
 
   // Come back to with the browser's own button, the page may be as it was left.
   window.addEventListener('pageshow', (e) => { if (e.persisted) show(); });
