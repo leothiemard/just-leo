@@ -163,6 +163,21 @@ test('with less motion too, what a visitor made still stands after a look at the
   await expect(id(page)).toHaveText(made);
 });
 
+test('what a visitor removes from the gallery stays removed', async ({ page }) => {
+  await page.goto('/');
+  await expect(id(page)).toHaveText(ID);
+  await page.getByRole('button', { name: 'Bar 1' }).focus();
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowDown');
+  await id(page).click();
+  await page.getByRole('button', { name: /^Remove / }).click();
+  await page.getByRole('link', { name: 'Léo Thiémard' }).click();
+  await expect(id(page)).toHaveText(ID);
+  await page.goto('/gallery');
+  await expect(page.locator('#wall li').first()).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Remove / })).toHaveCount(0);
+});
+
 test('an old address of the gallery still leads there, with its look and its picture', async ({ page, request }) => {
   const answer = await request.get('/gallery.html?solid', { maxRedirects: 0 });
   expect(answer.status()).toBe(308);

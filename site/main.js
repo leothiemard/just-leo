@@ -801,8 +801,7 @@
     if (theirs) {
       // left as the visitor's own, in this tab: it stands as it was
       fig = THINGS.find((f) => f.id === left.id) || null;
-      moved = !fig;
-      own = true;
+      own = true; // and it was kept when the page was left
       auto = false;
       turns();
     } else {
