@@ -116,6 +116,7 @@
   const now = wall.querySelector('.now');
   if (now) now.closest('li').scrollIntoView({ block: 'center' });
 
+  window.addEventListener('resize', fit);
   // Not only the window changes the width: the rows can bring a scroll bar, and that takes its room from them.
   new ResizeObserver(() => { if (root.clientWidth !== W) requestAnimationFrame(fit); }).observe(root);
   window.addEventListener('pagehide', () => { if (gone.size) GEO.drop(gone); });

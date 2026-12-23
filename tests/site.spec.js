@@ -261,6 +261,17 @@ test.describe('beside a scroll bar that takes room, as on Windows', () => {
   });
 });
 
+test('the gallery fits its window from the first frame of a resize', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('/gallery');
+  // this listener comes after the page's own, and before anything is drawn
+  await page.evaluate(() => window.addEventListener('resize', () => {
+    window.over = document.getElementById('wall').getBoundingClientRect().right - document.documentElement.clientWidth;
+  }));
+  await page.setViewportSize({ width: 900, height: 800 });
+  await expect.poll(() => page.evaluate(() => window.over)).toBeLessThan(0);
+});
+
 test('the line about the keys never runs into the sentence', async ({ page }) => {
   await still(page);
   for (const width of [721, 760, 781, 1280]) {
