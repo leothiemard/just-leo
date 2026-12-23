@@ -264,9 +264,6 @@ a, button {
 
 /* ---------- the gallery ---------- */
 
-/* A scroll bar that takes room has it from the start, so the sheet and the bar never push each other about. */
-:root:has(.wall) { scrollbar-gutter: stable; }
-
 /* A ruled sheet of square cells. The script gives the number of columns and the size of a cell, in whole pixels,
    and puts each picture in the middle of its cell at the same scale as its neighbours. */
 .gallery {

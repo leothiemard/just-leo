@@ -259,6 +259,19 @@ test.describe('beside a scroll bar that takes room, as on Windows', () => {
       return document.documentElement.clientWidth - wall.right - wall.left;
     })).toBeGreaterThanOrEqual(0);
   });
+
+  test('a gallery that needs no scroll bar leaves no room for one', async ({ page }) => {
+    await page.setViewportSize({ width: 2560, height: 1440 });
+    await page.goto('/gallery');
+    const [left, right, gutter] = await page.evaluate(() => [
+      document.getElementById('home').getBoundingClientRect().left,
+      window.innerWidth - document.querySelector('.theme').getBoundingClientRect().right,
+      getComputedStyle(document.documentElement).scrollbarGutter,
+    ]);
+    expect(right).toBe(left);
+    // where the bars lie over the page, as on a Mac, the margins cannot show it
+    expect(gutter ?? 'auto').toBe('auto');
+  });
 });
 
 test('the gallery fits its window from the first frame of a resize', async ({ page }) => {

@@ -75,7 +75,7 @@
 
   // A sheet of square cells: two across on a phone, more as the window widens.
   let W = 0;
-  function fit() {
+  function lay() {
     W = root.clientWidth;
     const t = Math.min(1, Math.max(0, (W - 390) / 1050));
     const between = (a, b) => Math.round(a + (b - a) * t);
@@ -102,6 +102,11 @@
       wall.append(li);
     }
   }
+  // The rows can bring a scroll bar, and that takes its room from them: then they are laid once more.
+  function fit() {
+    lay();
+    if (root.clientWidth !== W) lay();
+  }
 
   function show() {
     wall.textContent = '';
@@ -117,8 +122,6 @@
   if (now) now.closest('li').scrollIntoView({ block: 'center' });
 
   window.addEventListener('resize', fit);
-  // Not only the window changes the width: the rows can bring a scroll bar, and that takes its room from them.
-  new ResizeObserver(() => { if (root.clientWidth !== W) requestAnimationFrame(fit); }).observe(root);
   window.addEventListener('pagehide', () => { if (gone.size) GEO.drop(gone); });
   // Come back to with the browser's own button, the page may be as it was left.
   window.addEventListener('pageshow', (e) => { if (e.persisted) show(); });
