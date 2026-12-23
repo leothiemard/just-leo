@@ -1,10 +1,10 @@
 name: production
 
-# Vercel tells this repository when a build has been put on the production domains.
-# The browser tests then run once more, against the live site.
+# Vercel tells this repository when a production build is ready, and when it has been put on the production
+# domains. The browser tests then run once more, against the live site. Whichever of the two comes last wins.
 on:
   repository_dispatch:
-    types: [vercel.deployment.promoted]
+    types: [vercel.deployment.success, vercel.deployment.promoted]
   workflow_dispatch:
 
 permissions:
