@@ -1,10 +1,15 @@
-// Serves dist/ the way production does: addresses without ".html", the headers from vercel.json, and the 404 page.
+// Serves dist/ the way production does: addresses without ".html", the headers from vercel.json, the 404 page, and
+// what is under /api. What visitors push is kept in memory until the server stops, and "preview" opens /review; with
+// the variables of a database in the environment it is kept there, under a prefix of its own.
 // For looking at a build and for the browser tests. To work on the site, any static file server on site/ will do.
 
 import { createServer } from 'node:http';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { dirname, extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { answers } from '../server/answers.js';
+import { memory } from '../server/memory.js';
+import { redis } from '../server/redis.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = join(ROOT, 'dist');
@@ -29,9 +34,24 @@ function headersFor(path) {
   return head;
 }
 
+const { KV_REST_API_URL, KV_REST_API_TOKEN, REVIEW_KEY = 'preview' } = process.env;
+const api = answers({
+  run: KV_REST_API_URL ? redis(KV_REST_API_URL, KV_REST_API_TOKEN) : memory(),
+  prefix: 'local',
+  secret: 'local',
+  reviewKey: REVIEW_KEY,
+});
+// From Node's request to a function's, and from its answer back. The shared cache is Vercel's, so it is left out.
+async function call(answer, req, res, head) {
+  const body = req.method === 'POST' ? await new Response(req).text() : undefined;
+  const said = await answer(new Request(new URL(req.url, 'http://localhost'), { method: req.method, headers: req.headers, body }));
+  res.writeHead(said.status, { ...head, ...Object.fromEntries(said.headers) });
+  res.end(await said.text());
+}
+
 const isFile = (file) => existsSync(file) && statSync(file).isFile();
 
-createServer((req, res) => {
+createServer(async (req, res) => {
   let url, path;
   try {
     url = new URL(req.url, 'http://localhost');
@@ -41,6 +61,12 @@ createServer((req, res) => {
     return;
   }
   const head = headersFor(path);
+
+  const answer = api[path.replace(/^\/api\//, '')]?.[req.method];
+  if (path.startsWith('/api/') && answer) {
+    await call(answer, req, res, head);
+    return;
+  }
 
   // /gallery.html is /gallery, and /index is /
   const clean = path.replace(/\.html$/, '').replace(/\/index$/, '/');

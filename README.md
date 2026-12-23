@@ -3,8 +3,8 @@
 The source of [just-leo.dev](https://just-leo.dev), a personal site: a name, a role, three links, and eight loose
 parts to build things with.
 
-It is plain HTML, CSS and JavaScript, written by hand. There is no framework, and building it needs Node and
-nothing else. The site is not launched yet, so its pages still ask search engines to leave them out.
+It is plain HTML, CSS and JavaScript, written by hand, with one small function behind the gallery. There is no
+framework, and building it needs Node and nothing else. The site is not launched yet, so its pages still ask search engines to leave them out.
 
 ## Run it
 
@@ -40,7 +40,8 @@ BASE_URL=https://just-leo.dev npm test   # the same tests against the live site
 - Fonts get a hash of their content in their name and are cached for a year. Pages are checked with the server on
   every visit, which costs a few hundred bytes when nothing changed.
 - Each page carries a content security policy that allows its own inline scripts and style by their hashes, its
-  fonts, and nothing from anywhere else.
+  fonts, and nothing from anywhere else. Only the gallery and the review page may ask a server for something, and
+  only this site's own.
 - Pages are served without `.html`, and links are rewritten to match. The old addresses redirect.
 - The canonical address and the tags for link previews are added.
 
@@ -54,6 +55,28 @@ stays readable in the browser.
 The two fonts are cut down to what the pages use: Instrument Sans without its narrow widths, JetBrains Mono in
 the one weight it is set in. Together they weigh 31 kB instead of 98 kB. `scripts/fonts.sh` does the cutting
 and is run by hand when a font is replaced.
+
+## What visitors push
+
+What a visitor builds is kept in their own browser and hangs in their own gallery. `push`, under a picture there,
+sends a copy to the site: eight places and turns, no words and no name. It is `pending` until it is let through at
+`/review`, and then it hangs in everyone's gallery as `pushed`.
+
+- `/review` asks for a key once and keeps it in the browser. `merge` lets a piece through, `close` refuses it,
+  `revert` takes it down again, and each can be undone until the page is left. A piece that was refused does not
+  come back by being pushed again. The public list is cached, so a change can take some minutes to show.
+- The server works out the id itself, with the same file as the pages (`site/shape.js`), and takes nothing but
+  eight places that fit a phone. A visitor can push 24 pieces a day. They are counted by a code made from their
+  address, which runs out after a day; the address is not kept.
+- The pages never wait for it. If the server is slow, what others pushed hangs last; if it is away, the gallery is
+  what it was before.
+- The pieces are in Upstash Redis, reached over its REST API without a client library. `api/` needs three
+  variables on Vercel: `KV_REST_API_URL` and `KV_REST_API_TOKEN`, which come with the database, and `REVIEW_KEY`,
+  a long random word. Production and previews keep their pieces apart in the same database.
+- A free Upstash database is deleted after about 30 days without a request. The weekly job in `vercel.json` reads the
+  list, so that does not happen.
+
+`npm run preview` has all of this too, kept in memory until it stops. The key there is `preview`.
 
 ## How fast it is
 
@@ -94,12 +117,18 @@ site/                 the site, as written
   index.html          the page
   gallery.html        everything the parts can be, and what a visitor made
   404.html
-  style.css           both pages
-  parts.js            the parts, the things, what is kept between visits, light and dark
+  style.css           all pages
+  review.html         behind the gallery: letting through what visitors pushed
+  shape.js            what an arrangement is, and its id; the server uses it too
+  parts.js            the things, what is kept between visits, light and dark
   main.js             the page: building, holding and moving parts
+  wall.js             pictures on ruled sheets, for the gallery and the review page
   gallery.js
+  review.js
   fonts/              two fonts and their licences
   favicon.ico, apple-touch-icon.png, og.png    drawn by scripts/images.mjs
+api/                  the two addresses Vercel runs as functions
+server/               what they answer, and where pieces are kept
 scripts/
   build.mjs           site/ to dist/
   check.mjs           links, other sites, size budget

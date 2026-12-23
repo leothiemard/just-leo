@@ -97,7 +97,7 @@ a, button {
   white-space: nowrap;
 }
 
-/* ---------- the parts, on both pages ---------- */
+/* ---------- the parts, on every page that has them ---------- */
 
 /* The script gives the sizes: --u is the unit every part is cut from, --aw and --ah the accent, --edge the paper edge. */
 .part {
@@ -343,6 +343,18 @@ a, button {
 
 .gone .id { text-decoration: line-through; }
 
+/* Where a thing is on its way to everyone: a word at the other end of the line with the id. In a cell of the
+   visitor's own it stands beside the minus, and "push" is a button. */
+.wall .state { position: absolute; right: var(--in); bottom: calc(var(--in) - 3px); padding: 0; font: inherit; background: none; }
+.wall li > .state { right: calc(var(--in) + 27px); }
+.wall button.state { background: linear-gradient(currentColor, currentColor) 0 100% / 100% 1px no-repeat; }
+.wall button.state[aria-disabled] { background-size: 0 1px; cursor: default; }
+.wall button.state::after { content: ""; position: absolute; inset: -14px -2px -14px -12px; }
+.gone .state { visibility: hidden; }
+/* pushed, the picture gives a little */
+.sent .art { animation: push 0.45s cubic-bezier(0.2, 0.7, 0.2, 1); }
+@keyframes push { 35% { transform: translateY(-9px); } }
+
 /* a small drawn minus, and once the thing is removed the word that brings it back */
 .off { position: absolute; right: var(--in); bottom: calc(var(--in) + 2px); width: 11px; height: 11px; padding: 0; background: none; }
 .off::before { content: ""; position: absolute; left: 0; top: 5px; width: 11px; height: 1.5px; background: currentColor; }
@@ -353,7 +365,7 @@ a, button {
 .off::after { content: ""; position: absolute; inset: -14px; }
 
 @media (hover: hover) {
-  .home:hover { background-size: 0 1px; background-position: 100% 100%; }
+  .home:hover, .wall button.state:hover { background-size: 0 1px; background-position: 100% 100%; }
   .wall a[href]:hover .id { background-size: 100% 1px; }
 }
 
@@ -377,6 +389,24 @@ a, button {
   .links { position: static; }
   .line { font-size: 20px; }
 }
+
+/* two cells across leave little room for the word and the id */
+@media (max-width: 350px) {
+  .wall li { font-size: 11px; letter-spacing: -0.04em; }
+  .wall li > .state { right: calc(var(--in) + 19px); }
+}
+
+/* ---------- the page behind the gallery ---------- */
+
+.key { margin-top: 26px; display: flex; gap: 14px; align-items: baseline; font: 450 13px/20px var(--mono); }
+.key input { font: inherit; font-size: 16px; color: inherit; background: none; border: 0; border-bottom: 1px solid var(--rule); border-radius: 0; padding: 2px 0; flex: 0 1 220px; min-width: 0; }
+.key span { white-space: nowrap; }
+.review h2 { margin-top: var(--top); font: 450 13px/20px var(--mono); }
+.review .wall { margin-top: 14px; }
+.review .wall:empty { display: none; }
+.review .wall li > .state { right: var(--in); }
+.review .wall li > .state:has(+ .state) { right: calc(var(--in) + 7ch); }
+.review .gone .state { visibility: visible; }
 
 @media (prefers-reduced-motion: reduce) {
   *, ::before, ::after { transition: none !important; animation: none !important; }
