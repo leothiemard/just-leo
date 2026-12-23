@@ -345,15 +345,15 @@
 
   /* ---------- whose turn it is ---------- */
 
-  // Left alone, the page goes on building: one thing, a pause, the next. A press on the page, a part taken or a key
-  // stops that, and the page stays as it is left. The word that builds hands the page back.
+  // Left alone, the page goes on building. A press on it, a part taken or a key stops that, until the word that
+  // builds hands the page back.
   // A thing stands about as long as it takes to look over the page.
-  const FIRST = 5000, HOLD = 7000;
+  const HOLD = 7000;
   let auto = !calm(), autoTimer = 0;
   let awaited = '';  // the id of a thing that was asked for and is being looked up
   let stood = false; // a thing was asked for by its id, and stands until something else is built
   let aim = null;    // the part under the mouse
-  let mouseAt = null; // where the mouse is, in pixels
+  let mouseAt = null, stirred = 0; // where the mouse is, and when it last moved
   function turns() {
     root.classList.toggle('mine', !auto);
     if (!auto) clearTimeout(autoTimer);
@@ -378,13 +378,13 @@
   }
   function carryOn() {
     if (!auto) return;
-    // not under a hand, and not while someone is about to take a part
-    if (held.size || aim || building || bench.contains(document.activeElement) || parts.some((p) => p.anim)) { idle(900); return; }
+    // not under a hand or a mouse that moves
+    if (held.size || (aim && performance.now() - stirred < 2000) || building || bench.contains(document.activeElement) || parts.some((p) => p.anim)) { idle(900); return; }
     // The word that builds is pressed as the page builds: that is the control for it.
     redraw(build);
     arrange(next(), { then: () => idle(HOLD) });
   }
-  document.addEventListener('visibilitychange', () => idle(FIRST));
+  document.addEventListener('visibilitychange', () => idle(HOLD));
   window.addEventListener('pageshow', (e) => { if (e.persisted) idle(HOLD); });
 
   /* ---------- building ---------- */
@@ -479,8 +479,8 @@
         const j = Math.floor(Math.random() * (i + 1));
         [all[i], all[j]] = [all[j], all[i]];
       }
-      // The page opens on something else. On a new visit the name comes straight after it, and where nothing
-      // moves by itself too; on a page loaded again it is the third, fourth or fifth thing.
+      // On a new visit the name comes second, and where nothing moves by itself too; on a page loaded again it is
+      // the third, fourth or fifth thing.
       if (!bag && fig !== NAME) all.splice(begins || calm() ? 0 : 1 + Math.floor(Math.random() * 3), 0, NAME);
       if (all[0] === fig) all.push(all.shift());
       bag = all;
@@ -618,7 +618,7 @@
     const was = trail.get(e.pointerId), now = [e.clientX, e.clientY];
     const mouse = e.pointerType === 'mouse';
     if (mouse || was) trail.set(e.pointerId, now);
-    if (mouse) mouseAt = now;
+    if (mouse) { mouseAt = now; stirred = e.timeStamp; }
     takeOff(e);
     const h = held.get(e.pointerId);
     if (h) { drag(h, e); return; }
@@ -812,7 +812,7 @@
   // A thing asked for by its id is left standing.
   if (wanted) { auto = false; stood = true; }
   turns();
-  // Loaded again, the page goes on from where it stopped. It does not open on the name.
+  // Loaded again, the page goes on from where it stopped, but not from the name.
   const left = GEO.get('at');
   const usable = GEO.valid(left) && left.id !== NAME.id;
   const theirs = usable && !wanted && tab.get();
@@ -830,10 +830,10 @@
       turns();
     } else {
       // unless a visitor was quicker
-      setTimeout(() => { if (!fig && !held.size && !moved && (auto || wanted)) arrange(first, { then: () => idle(FIRST) }); }, 260);
+      setTimeout(() => { if (!fig && !held.size && !moved && (auto || wanted)) arrange(first, { then: () => idle(HOLD) }); }, 260);
     }
   } else {
-    arrange(first, { instant: true, then: () => idle(FIRST) });
+    arrange(first, { instant: true, then: () => idle(HOLD) });
   }
   writeId();
 })();

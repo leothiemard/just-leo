@@ -130,7 +130,7 @@ test('a press on the page stops the building, and the word that builds hands the
   await page.mouse.click(4, 300);
   await expect(page.locator('html')).toHaveClass(/mine/);
   // longer than the page waits before it builds the next thing
-  await page.waitForTimeout(8000);
+  await page.waitForTimeout(12_000);
   await expect(id(page)).toHaveText(standing);
   await page.getByRole('button', { name: 'build', exact: true }).click();
   await expect(page.locator('html')).not.toHaveClass(/mine/);
@@ -161,7 +161,7 @@ test('the page stops building by itself when less motion is asked for halfway', 
   await expect(page.locator('#bench')).not.toHaveClass(/working/);
   const standing = await id(page).textContent();
   // longer than the page waits before it builds the next thing
-  await page.waitForTimeout(8000);
+  await page.waitForTimeout(12_000);
   await expect(id(page)).toHaveText(standing);
 });
 
@@ -323,6 +323,19 @@ test('what a visitor made survives a phone ending the page in the background', a
   await expect(page.locator('html')).toHaveClass(/mine/);
   await page.goto('/gallery');
   await expect(page.getByRole('button', { name: 'Remove ' + made })).toBeVisible();
+});
+
+test('a mouse lying on the first thing does not keep it there', async ({ page }) => {
+  await page.goto('/');
+  const [cap, name] = await page.evaluate(() => [GEO.THINGS[0].id, GEO.NAME.id]);
+  await expect(id(page)).toHaveText(cap);
+  const spot = await page.evaluate(() => {
+    const [front] = [...document.querySelectorAll('#bench .bar')].map((bar) => bar.getBoundingClientRect()).sort((a, b) => b.right - a.right);
+    return [front.x + front.width / 2, front.y + front.height / 2];
+  });
+  await page.mouse.move(...spot);
+  await expect(page.locator('#bench')).toHaveClass(/near/);
+  await expect(id(page)).toHaveText(name, { timeout: 18_000 });
 });
 
 test('a mouse lying where a part used to be does not stop the building', async ({ page }) => {
