@@ -1,0 +1,333 @@
+@font-face {
+  font-family: "Instrument Sans";
+  src: url("fonts/instrument-sans.woff2") format("woff2");
+  font-weight: 400 700;
+  font-stretch: 75% 100%;
+  font-display: swap;
+}
+@font-face {
+  font-family: "JetBrains Mono";
+  src: url("fonts/jetbrains-mono.woff2") format("woff2");
+  font-weight: 100 800;
+  font-display: swap;
+}
+
+/* Paper and ink trade places in the dark. --base is what the cancelling is worked out on, --word and --mark what the
+   blended words are set in: they come out as ink on the ground and as paper on a part. */
+:root {
+  --paper: #ecebe6;
+  --coal: #131312;
+  --ground: var(--paper);
+  --piece: var(--coal);
+  --accent: #2447ff;
+  --base: #fff;
+  --word: #d9d8d4;
+  --mark: #c8a419;
+  --dot: rgba(19, 19, 18, 0.2);
+  --rule: rgba(19, 19, 18, 0.16);
+  color-scheme: light;
+  --m: clamp(20px, 3vw, 44px);
+  --sans: "Instrument Sans", "Helvetica Neue", Arial, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not(.light) {
+    --ground: var(--coal);
+    --piece: var(--paper);
+    --accent: #3355ff;
+    --base: #000;
+    --word: #fff;
+    --mark: #a2b2ff;
+    --dot: rgba(236, 235, 230, 0.26);
+    --rule: rgba(236, 235, 230, 0.2);
+    color-scheme: dark;
+  }
+}
+:root.dark {
+  --ground: var(--coal);
+  --piece: var(--paper);
+  --accent: #3355ff;
+  --base: #000;
+  --word: #fff;
+  --mark: #a2b2ff;
+  --dot: rgba(236, 235, 230, 0.26);
+  --rule: rgba(236, 235, 230, 0.2);
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; margin: 0; }
+html { background: var(--ground); }
+[hidden] { display: none !important; }
+
+body {
+  background: var(--ground);
+  color: var(--piece);
+  font: 500 15px/21px var(--sans);
+  -webkit-font-smoothing: antialiased;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+h1 { font-size: inherit; font-weight: 700; }
+
+a, button {
+  position: relative;
+  font: inherit;
+  letter-spacing: inherit;
+  color: inherit;
+  text-decoration: none;
+  background: linear-gradient(currentColor, currentColor) 0 100% / 100% 1px no-repeat;
+  border: 0;
+  border-radius: 0;
+  padding: 0 0 2px;
+  cursor: pointer;
+  transition: background-size 0.25s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+:focus-visible { outline: 2px solid currentColor; outline-offset: 4px; border-radius: 1px; }
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ---------- the parts, on both pages ---------- */
+
+/* The script gives the sizes: --u is the unit every part is cut from, --aw and --ah the accent, --edge the paper edge. */
+.part {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: block;
+  appearance: none;
+  border: 0;
+  padding: 0;
+  background: none;
+  outline: none;
+  pointer-events: none;
+}
+.bar { width: calc(4 * var(--u)); height: var(--u); background: var(--piece); }
+.ring { width: calc(5 * var(--u)); height: calc(5 * var(--u)); border: var(--u) solid var(--piece); border-radius: 50%; }
+.accent { width: var(--aw); height: var(--ah); background: var(--accent); }
+
+/* Where two parts overlap they cancel out: drawn in white as a difference, then given the two real colours. */
+.cut .ink { background: var(--base); isolation: isolate; }
+.cut .bar { background: #fff; mix-blend-mode: difference; }
+.cut .ring { border-color: #fff; mix-blend-mode: difference; }
+.tint { position: absolute; inset: 0; pointer-events: none; }
+.tint.a { background: var(--paper); mix-blend-mode: multiply; }
+.tint.b { background: var(--coal); mix-blend-mode: lighten; }
+
+/* Or every part is opaque and has an edge of paper, inside the ring too. */
+.solid .ink { isolation: isolate; }
+.solid .part { box-shadow: 0 0 0 var(--edge) var(--ground); }
+.solid .ring::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 var(--edge) var(--ground);
+}
+
+/* ---------- the page ---------- */
+
+/* The body is not fixed in place: Safari on a phone takes the colour of its own bars from the body, and only
+   looks again after a change of light or dark if the body is in the normal flow. */
+:root:has(> .page) { height: 100%; overflow: hidden; overscroll-behavior: none; }
+.page {
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+  overscroll-behavior: none;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* The bench makes no layer of its own, so that the accent can lie over the words and the rest under them. */
+#bench { position: absolute; inset: 0; overflow: hidden; background: var(--ground); touch-action: none; }
+#bench .part { will-change: transform; }
+#bench .ink, .dots, .over { position: absolute; inset: 0; }
+#bench.solid .ink { z-index: 3; pointer-events: none; } /* opaque parts cover the words too */
+.dots, .over { pointer-events: none; }
+.over { z-index: 3; }
+
+/* A lattice of dots one unit apart, there while a part is held. */
+.dots {
+  background-image: radial-gradient(circle, var(--dot) 0 1.3px, transparent 1.7px);
+  background-size: var(--u) var(--u);
+  background-position: var(--cx) var(--cy);
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+.near .dots { opacity: 0.6; }
+.holding .dots { opacity: 1; }
+
+/* The outline of a part that has the keyboard, or the mouse when nothing may move by itself. */
+.mark { position: absolute; left: 0; top: 0; border: 2px solid var(--accent); }
+
+/* Without scripts the parts are still there, they just stay put. */
+.still { position: fixed; z-index: 1; left: 8vw; top: 50%; width: 84vw; transform: translateY(-52%); fill: var(--piece); pointer-events: none; }
+.still circle { stroke: var(--piece); }
+.still .a { fill: var(--accent); }
+
+/* The words are blended as a difference, so they stay readable when a part is slid under them.
+   This colour comes out as ink on the ground, and as paper on a part. */
+.words {
+  position: fixed;
+  left: max(var(--m), env(safe-area-inset-left));
+  right: max(var(--m), env(safe-area-inset-right));
+  z-index: 2;
+  display: flex;
+  justify-content: space-between;
+  gap: 24px;
+  color: var(--word);
+  mix-blend-mode: difference;
+  pointer-events: none;
+}
+.words a, .words button, .line { pointer-events: auto; }
+.head { top: max(var(--m), env(safe-area-inset-top)); align-items: flex-start; }
+.foot { bottom: max(var(--m), env(safe-area-inset-bottom)); align-items: baseline; }
+
+.links { display: flex; align-items: center; gap: 22px; }
+
+/* Light or dark: a small disc, half of it filled. It turns over when pressed. */
+.theme {
+  width: 13px;
+  height: 13px;
+  padding: 0;
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+  background: linear-gradient(90deg, currentColor 50%, transparent 50%);
+  transition: transform 0.35s cubic-bezier(0.3, 0.7, 0.2, 1);
+}
+.theme[aria-pressed="true"] { transform: rotate(180deg); }
+.theme::after { content: ""; position: absolute; inset: -15px -12px; }
+.theme:focus-visible { border-radius: 50%; }
+
+.line { font-size: 28px; line-height: 32px; letter-spacing: -0.015em; padding: 6px 0; margin: -6px 0; }
+/* The sentence is left alone while the page builds by itself. Once the page is the visitor's, the word that builds
+   becomes a block, like the bars: pressing it hands the page back. It leads nowhere.
+   Black in this blend lets the ground show through, so the letters are cut out of the block. */
+.line button {
+  background: none;
+  padding: 0 0 0.04em;
+  transition: transform 0.12s ease, padding 0.28s cubic-bezier(0.3, 0.7, 0.2, 1), margin 0.28s cubic-bezier(0.3, 0.7, 0.2, 1), background-color 0.2s, color 0.2s;
+}
+.mine .line button {
+  background: var(--word);
+  color: #000;
+  padding: 0 0.28em 0.04em;
+  margin: 0 0.05em;
+}
+.line button:active { transform: scale(0.95); }
+.line button:focus-visible { outline-color: var(--word); }
+
+.id { font: 450 13px/20px var(--mono); }
+
+/* room for a finger, not seen */
+.line button::after, .id::after, .links a::after { content: ""; position: absolute; inset: -14px -8px; }
+.links a::after { inset: -4px -11px; }
+
+/* what was made is kept: its underline is drawn once more */
+.id::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 1px;
+  background: var(--mark);
+  transform-origin: 0 50%;
+  opacity: 0;
+}
+.id.drawn { background-image: none; }
+.id.drawn::before { opacity: 1; animation: draw 0.6s ease-in-out; }
+@keyframes draw { from { transform: scaleX(0); } }
+
+@media (hover: hover) {
+  .words a:hover { background-size: 0 1px; background-position: 100% 100%; }
+}
+/* pressed, the block gives a little */
+.line button.drawn { animation: press 0.32s cubic-bezier(0.2, 0.7, 0.2, 1); }
+@keyframes press { 35% { transform: scale(0.92); } }
+
+/* ---------- the gallery ---------- */
+
+/* A ruled sheet of square cells. The script gives the number of columns and the size of a cell, in whole pixels,
+   and puts each picture in the middle of its cell at the same scale as its neighbours. */
+.gallery {
+  padding: max(var(--m), env(safe-area-inset-top)) max(var(--m), env(safe-area-inset-right)) max(calc(var(--m) * 2), env(safe-area-inset-bottom)) max(var(--m), env(safe-area-inset-left));
+}
+.top { display: flex; justify-content: space-between; align-items: center; }
+.home { display: inline-block; font-weight: 700; }
+.home::after { content: ""; position: absolute; inset: -12px; }
+.plain { margin-top: 40px; }
+
+.wall {
+  list-style: none;
+  padding: 0;
+  margin-top: var(--top);
+  display: grid;
+  grid-template-columns: repeat(var(--n), var(--cell));
+  width: calc(var(--n) * var(--cell) + 1px);
+  border-top: 1px solid var(--rule);
+  border-left: 1px solid var(--rule);
+}
+.wall li {
+  position: relative;
+  height: var(--cell);
+  border-right: 1px solid var(--rule);
+  border-bottom: 1px solid var(--rule);
+  font: 450 13px/20px var(--mono);
+}
+.wall a { position: absolute; inset: 0; display: block; background: none; padding: 0; }
+.wall a:not([href]) { cursor: default; }
+
+.art { position: absolute; transition: opacity 0.25s; }
+.art .ink, .art .over { position: absolute; inset: calc(-1 * var(--pad)); }
+.gone .art { opacity: 0.12; }
+
+.wall .id { position: absolute; left: var(--in); bottom: calc(var(--in) - 3px); font: inherit; background: linear-gradient(currentColor, currentColor) 0 100% / 0 1px no-repeat; }
+.wall .id::before, .wall .id::after { content: none; }
+.wall .now { color: var(--accent); }
+.wall a[href]:focus-visible { outline-offset: -4px; }
+.wall a[href]:focus-visible .id { background-size: 100% 1px; }
+
+/* a small drawn minus, or a plus once the thing is taken down */
+.off { position: absolute; right: var(--in); bottom: calc(var(--in) + 2px); width: 11px; height: 11px; padding: 0; background: none; }
+.off::before, .gone .off span { content: ""; position: absolute; left: 0; top: 5px; width: 11px; height: 1.5px; background: currentColor; }
+.gone .off span { left: 5px; top: 0; width: 1.5px; height: 11px; }
+.off::after { content: ""; position: absolute; inset: -14px; }
+
+@media (hover: hover) {
+  .home:hover { background-size: 0 1px; background-position: 100% 100%; }
+  .wall a[href]:hover .id { background-size: 100% 1px; }
+}
+
+/* ---------- small screens, and less motion ---------- */
+
+@media (max-width: 720px) {
+  body { font-size: 14px; line-height: 20px; }
+  /* the links stay in one row, level with the name */
+  .links { position: absolute; right: 0; top: 0; gap: 14px; }
+  .links a::after { inset: -12px -7px; }
+  .line { font-size: 22px; line-height: 26px; padding: 9px 0; margin: -9px 0; }
+  .id, .wall li { font-size: 12px; }
+}
+/* too narrow for the name and the links side by side */
+@media (max-width: 350px) {
+  .head { flex-direction: column; gap: 8px; }
+  .links { position: static; }
+  .line { font-size: 20px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after { transition: none !important; animation: none !important; }
+}
