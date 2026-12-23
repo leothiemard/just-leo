@@ -93,6 +93,8 @@ function policy(html) {
     'script-src ' + hashes('script'),
     'style-src ' + hashes('style'),
     "font-src 'self'",
+    // only a page whose script asks the site's own server for something may do so
+    ...(html.includes("fetch('/api/") ? ["connect-src 'self'"] : []),
     "img-src 'self' data:",
     "base-uri 'none'",
     "form-action 'none'",
@@ -111,7 +113,7 @@ for (const page of pages) {
   // the icon is written out in the page itself; an address may hold no spaces
   html = html.replace(/href="data:[^"]+"/g, (icon) => icon.replaceAll(' ', '%20'));
 
-  if (page !== '404.html') {
+  if (page !== '404.html' && page !== 'review.html') { // nobody shares those
     const address = page === 'index.html' ? '/' : '/' + page.slice(0, -'.html'.length);
     html = html.replace('</head>', () => preview(html, address) + '</head>');
   }

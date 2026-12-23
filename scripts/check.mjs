@@ -1,5 +1,5 @@
 // Checks a build without a browser: every address a page uses leads to a file, nothing is loaded from
-// another site, and the pages stay small. It runs after the build, also on Vercel, where a failure stops the deploy.
+// another site, scripts ask only this site's own server, and the pages stay small. It runs after the build, also on Vercel, where a failure stops the deploy.
 
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -10,7 +10,7 @@ const ORIGIN = 'https://just-leo.dev';
 const OUT = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 
 // Compressed sizes in bytes. A first visit is the home page and the fonts it asks for.
-const BUDGET = { 'index.html': 20_000, 'gallery.html': 12_000, '404.html': 6_000, 'first visit': 60_000 };
+const BUDGET = { 'index.html': 20_000, 'gallery.html': 14_000, 'review.html': 14_000, '404.html': 6_000, 'first visit': 60_000 };
 
 const problems = [];
 const isFile = (file) => existsSync(file) && statSync(file).isFile();
@@ -41,9 +41,9 @@ for (const page of pages) {
     else if (!served(decodeURIComponent(url.pathname))) problems.push(`${page}: "${address}" leads to no file`);
   }
 
-  // Scripts have other ways to reach a server. The site uses none of them.
+  // Scripts have other ways to reach a server. The site uses one: fetch, with an address under its own /api.
   for (const [, script] of html.matchAll(/<script>([\s\S]*?)<\/script>/g)) {
-    const call = /\b(fetch|XMLHttpRequest|WebSocket|EventSource|sendBeacon|importScripts)\b|\bimport\s*\(/.exec(script);
+    const call = /\b(fetch(?!\('\/api\/)|XMLHttpRequest|WebSocket|EventSource|sendBeacon|importScripts)\b|\bimport\s*\(/.exec(script);
     if (call) problems.push(`${page}: a script uses ${call[0]}`);
     for (const [address] of script.matchAll(/https?:\/\/[^\s"'`)]+/g)) problems.push(`${page}: a script names ${address}`);
   }

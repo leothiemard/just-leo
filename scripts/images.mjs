@@ -68,7 +68,7 @@ const times = (n, draw) => Array.from({ length: n }, (_, i) => draw(i)).join('')
 const ink = (d, fill) => `<path fill-rule="evenodd" fill="${fill}" d="${d}"/>`;
 
 const parts = await browser.newPage();
-await parts.addScriptTag({ path: join(SRC, 'parts.js') });
+for (const file of ['shape.js', 'parts.js']) await parts.addScriptTag({ path: join(SRC, file) });
 async function thing(id) {
   const found = await parts.evaluate((wanted) => { const f = GEO.find(wanted); return f && { p: f.p, b: GEO.bounds(f.p) }; }, id);
   if (!found) throw new Error(`no thing in site/parts.js has the id ${id}`);

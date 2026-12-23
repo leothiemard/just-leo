@@ -1,15 +1,11 @@
 /* The eight parts, what they can be, and what a visitor made of them.
-   Both pages load this first. An arrangement is eight places [x, y, turn] in units, y growing downward:
+   Every page with parts loads this after shape.js. An arrangement is eight places [x, y, turn] in units, y growing downward:
    the six bars, the ring, the accent. In the solid version it also has an order, lowest part first. */
 const GEO = (() => {
   'use strict';
 
   const solid = new URLSearchParams(location.search).has('solid');
-  const RAD = Math.PI / 180;
-  const BARS = 6;
-  const KINDS = [...Array(BARS).fill('bar'), 'ring', 'accent'];
-  const N = KINDS.length;
-  const SIZE = { bar: [4, 1], ring: [5, 5], accent: [2.1, 0.8] };
+  const { RAD, BARS, KINDS, N, SIZE, places, bounds } = SHAPE;
 
   /* ---------- the things ---------- */
 
@@ -72,54 +68,9 @@ const GEO = (() => {
   const NAME = thing({ bars: [[-8, 1, 90], [-5.5, 2.5, 0], [-2, 1, 90], [0.5, -0.5, 0], [0.5, 1, 0], [0.5, 2.5, 0]], o: [6, 1], acc: [0.4, -2.48, -33] });
   NAME.tall = thing({ bars: [[-5, -2.5, 90], [-2.5, -1, 0], [1, -2.5, 90], [3.5, -4, 0], [3.5, -2.5, 0], [3.5, -1, 0]], o: [-3, 3], acc: [3.4, -5.98, -33] }).p;
 
-  function bounds(p) {
-    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
-    p.forEach(([x, y, r], i) => {
-      const [w, h] = SIZE[KINDS[i]], c = Math.abs(Math.cos(r * RAD)), s = Math.abs(Math.sin(r * RAD));
-      const hw = KINDS[i] === 'ring' ? w / 2 : (c * w + s * h) / 2, hh = KINDS[i] === 'ring' ? h / 2 : (s * w + c * h) / 2;
-      x0 = Math.min(x0, x - hw); x1 = Math.max(x1, x + hw);
-      y0 = Math.min(y0, y - hh); y1 = Math.max(y1, y + hh);
-    });
-    return { x0, x1, y0, y1, w: x1 - x0, h: y1 - y0 };
-  }
-
   /* ---------- the id ---------- */
 
-  // SHA-1 of a plain ASCII string. The browser's own is missing on pages served over http.
-  function sha1(s) {
-    const n = s.length, size = ((n + 8) >> 6) * 16 + 16;
-    const w = new Array(size).fill(0), x = [];
-    for (let i = 0; i < n; i++) w[i >> 2] |= s.charCodeAt(i) << (24 - (i % 4) * 8);
-    w[n >> 2] |= 0x80 << (24 - (n % 4) * 8);
-    w[size - 1] = n * 8;
-    const rol = (v, b) => (v << b) | (v >>> (32 - b));
-    const h = [0x67452301, 0xefcdab89, 0x98badcfe, 0x10325476, 0xc3d2e1f0];
-    for (let i = 0; i < size; i += 16) {
-      let [a, b, c, d, e] = h;
-      for (let j = 0; j < 80; j++) {
-        x[j] = j < 16 ? w[i + j] : rol(x[j - 3] ^ x[j - 8] ^ x[j - 14] ^ x[j - 16], 1);
-        const f = j < 20 ? ((b & c) | (~b & d)) + 0x5a827999
-          : j < 40 ? (b ^ c ^ d) + 0x6ed9eba1
-          : j < 60 ? ((b & c) | (b & d) | (c & d)) + 0x8f1bbcdc
-          : (b ^ c ^ d) + 0xca62c1d6;
-        const t = (rol(a, 5) + f + e + x[j]) | 0;
-        e = d; d = c; c = rol(b, 30); b = a; a = t;
-      }
-      [a, b, c, d, e].forEach((v, k) => { h[k] = (h[k] + v) | 0; });
-    }
-    return h.map((v) => (v >>> 0).toString(16).padStart(8, '0')).join('');
-  }
-
-  // The same picture has the same id wherever it stands, so places count from the corner of the whole.
-  function hash(p, order) {
-    const b = bounds(p);
-    const place = (v) => (Math.round(v * 100 + 1e-4) / 100).toFixed(2); // the nudge keeps halves from falling either way
-    const lines = p.map(([x, y, r], i) => {
-      const turn = KINDS[i] === 'ring' ? '' : ' ' + (Math.round(((r % 180) + 180) % 180) % 180);
-      return `${KINDS[i]} ${place(x - b.x0)} ${place(y - b.y0)}${turn}`;
-    });
-    return sha1(solid ? 'solid\n' + order.map((i) => lines[i]).join('\n') : lines.sort().join('\n')).slice(0, 7);
-  }
+  const hash = (p, order) => SHAPE.hash(p, solid ? order : null);
   for (const f of [...THINGS, NAME]) f.id = hash(f.p, f.order);
   // The name on two lines is still the name.
   const tallName = hash(NAME.tall, NAME.order);
@@ -135,19 +86,25 @@ const GEO = (() => {
   const set = (k, v) => { try { localStorage.setItem(KEY + k, JSON.stringify(v)); return true; } catch (e) { return false; } };
 
   const valid = (k) => k && /^[0-9a-f]{7}$/.test(k.id)
-    && Array.isArray(k.p) && k.p.length === N && k.p.every((c) => Array.isArray(c) && c.length === 3 && c.every(Number.isFinite))
+    && places(k.p)
     && (!solid || (Array.isArray(k.order) && k.order.length === N && KINDS.every((_, i) => k.order.includes(i))));
+  const clean = (all) => (Array.isArray(all) ? all.filter(valid).map((f) => ({ order: NAME.order, ...f })) : []);
+  const list = (k) => clean(get(k));
   // newest first
-  function kept() {
-    const list = get('kept');
-    return Array.isArray(list) ? list.filter(valid).map((k) => ({ order: NAME.order, ...k })) : [];
-  }
-  const write = (list) => set('kept', list.slice(0, 24).map(({ id, t, p, order }) => (solid ? { id, t, p, order } : { id, t, p })));
+  const kept = () => list('kept');
+  const write = (list) => set('kept', list.slice(0, 24).map(({ id, t, p, order, sent }) => ({ id, t, p, order: solid ? order : undefined, sent })));
   const keep = (made) => write([made, ...kept()]);
   const drop = (id) => write(kept().filter((k) => k.id !== id));
   // back to where it was among the others
   const restore = (made) => write([made, ...kept().filter((k) => k.id !== made.id)].sort((a, b) => (b.t || 0) - (a.t || 0)));
-  const find = (id) => [...THINGS, NAME, ...kept()].find((f) => f.id === id);
+  // pushed: a copy of it has left this browser
+  const send = (id) => write(kept().map((k) => (k.id === id ? { ...k, sent: true } : k)));
+  // What other visitors pushed and was merged: as this browser last heard it, and as the server has it now.
+  const others = () => list('others');
+  const hear = () => fetch('/api/pieces', { signal: AbortSignal.timeout(10_000) })
+    .then((answer) => (answer.ok ? answer.json() : Promise.reject(answer.status)))
+    .then((all) => { set('others', all); return clean(all); });
+  const find = (id) => [...THINGS, NAME, ...kept(), ...others()].find((f) => f.id === id);
 
   /* ---------- light and dark ---------- */
 
@@ -195,5 +152,5 @@ const GEO = (() => {
     return `translate(${x.toFixed(2)}px, ${y.toFixed(2)}px) translate(-50%, -50%) rotate(${r.toFixed(2)}deg)`;
   }
 
-  return { dark, flip, solid, RAD, BARS, KINDS, SIZE, THINGS, NAME, bounds, idOf, get, set, valid, kept, keep, drop, restore, find, scale, pose };
+  return { dark, flip, solid, RAD, BARS, KINDS, SIZE, THINGS, NAME, bounds, idOf, get, set, valid, kept, keep, drop, restore, send, others, hear, find, scale, pose };
 })();

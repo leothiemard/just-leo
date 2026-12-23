@@ -4,9 +4,9 @@
 
 <p align="center"><img src="site/og.png" width="640" alt="A person, a bird, a rabbit and a house made of bars, rings and small blue blocks, between four plain patterns"></p>
 
-My name in eight loose parts: six bars, a ring and an accent. The page keeps building things out of them. Take a part and build your own.
+My name in eight loose parts: six bars, a ring and an accent. The page keeps building things out of them. Take a part and build your own, and push it to the gallery: once merged, it hangs there for everyone.
 
-It is plain HTML, CSS and JavaScript, without a framework. The two packages are only there for the tests.
+It is plain HTML, CSS and JavaScript, without a framework, and two small functions behind the gallery. The two packages are only there for the tests.
 
 ## Run it
 

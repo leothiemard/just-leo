@@ -350,6 +350,7 @@
   // A thing stands long enough to be looked at, and for a visitor to take a part before it goes.
   const FIRST = 5000, HOLD = 14000;
   let auto = !calm(), autoTimer = 0;
+  let awaited = '';  // the id of a thing that was asked for and is being looked up
   let stood = false; // a thing was asked for by its id, and stands until something else is built
   let aim = null;    // the part under the mouse
   let mouseAt = null; // where the mouse is, in pixels
@@ -365,6 +366,7 @@
   function took() {
     moved = true;
     own = true;
+    awaited = '';
     stay();
   }
   // asked for less motion halfway through a visit, the page stops too
@@ -746,6 +748,7 @@
     if (keep()) redraw(idEl);
     sayEl.textContent = '';
     stood = false;
+    awaited = '';
     auto = !calm();
     turns();
     arrange(next(), { then: () => { sayEl.textContent = finalId(); idle(HOLD); } });
@@ -759,15 +762,29 @@
   function asked() {
     const id = location.hash.slice(1);
     if (location.hash) history.replaceState(null, '', location.pathname + location.search);
-    return GEO.find(id);
+    const f = GEO.find(id);
+    awaited = '';
+    if (!f && !solid && /^[0-9a-f]{7}$/.test(id)) look(id);
+    return f;
   }
-  window.addEventListener('hashchange', () => {
-    const f = asked();
-    if (!f) return;
+  function show(f) {
     keep();
     stay();
     stood = true;
     arrange(f);
+  }
+  // One this browser does not know may be someone else's. The page goes on until it is found, and a visitor who
+  // has begun something by then is left to it.
+  function look(id) {
+    awaited = id;
+    GEO.hear().then((list) => {
+      const f = list.find((other) => other.id === id);
+      if (f && awaited === id && !held.size) show(f);
+    }, () => {});
+  }
+  window.addEventListener('hashchange', () => {
+    const f = asked();
+    if (f) show(f);
   });
 
   window.addEventListener('resize', () => {

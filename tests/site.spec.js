@@ -1,8 +1,9 @@
 // What the site has to keep doing, in a desktop Chromium and a phone-sized WebKit.
 // Every test also fails on an error in the console, on a file that does not load,
-// and on any request that leaves the site.
+// and on any request that leaves the site. What visitors pushed is left out of the gallery, except in the tests about it.
 
 import { test as base, expect } from '@playwright/test';
+import '../site/shape.js';
 
 const ID = /^[0-9a-f]{7}$/;
 
@@ -22,6 +23,7 @@ const test = base.extend({
     page.on('response', (response) => {
       if (response.status() >= 400 && response.request().resourceType() !== 'document') wrong.push(`${response.status()} ${response.url()}`);
     });
+    await page.route('**/api/pieces', (route) => (route.request().method() === 'GET' ? route.fulfill({ json: [] }) : route.continue()));
     await use(page);
     expect(wrong).toEqual([]);
   },
@@ -489,6 +491,239 @@ test('light and dark can be chosen when nothing can be stored', async ({ page })
   await expect(page.locator('html')).not.toHaveClass(/dark/);
 });
 
+/* ---------- what visitors push ---------- */
+
+// A piece nobody else has: the tests share one server.
+const piece = () => {
+  const some = () => Math.round(Math.random() * 1000) / 100;
+  return [...Array(8)].map(() => [some(), some(), Math.floor(Math.random() * 180)]);
+};
+const push = (request, p, headers = {}) => request.post('/api/pieces', { data: { p }, headers });
+const review = (request, id, to) => request.post('/api/review', { data: { id, to }, headers: { Authorization: 'Bearer preview' } });
+const shown = async (request) => (await (await request.get('/api/pieces')).json()).map((f) => f.id);
+// Makes something on the page and opens the gallery on it.
+async function make(page) {
+  await still(page);
+  await page.goto('/');
+  await expect(id(page)).toHaveText(ID);
+  await page.getByRole('button', { name: 'Bar 1' }).focus();
+  for (let i = 0; i < 1 + Math.floor(Math.random() * 5); i++) await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowDown');
+  await id(page).click();
+  await expect(page).toHaveURL(/\/gallery#[0-9a-f]{7}$/);
+  return new URL(page.url()).hash.slice(1);
+}
+
+test.describe('pushing', () => {
+  test.skip(Boolean(process.env.BASE_URL), 'writes to the server, so only to the preview server');
+
+  test('what a visitor pushes waits, and hangs for everyone once it is merged', async ({ page, browser, request }) => {
+    await page.unroute('**/api/pieces');
+    const made = await make(page);
+    await page.getByRole('button', { name: 'push ' + made }).click();
+    await expect(page.locator('#wall li').first().locator('.state')).toHaveText('pushed');
+    await expect.poll(() => page.evaluate(() => GEO.kept()[0].sent)).toBe(true);
+    expect(await shown(request)).not.toContain(made);
+    await page.reload();
+    await expect(page.locator('#wall li').first().locator('.state')).toHaveText('pushed');
+    await expect(page.getByRole('button', { name: 'push ' + made })).toHaveCount(0);
+
+    // behind the gallery
+    await page.goto('/review');
+    await page.getByLabel('key').fill('preview');
+    await page.getByRole('button', { name: 'open' }).click();
+    await page.getByRole('button', { name: 'merge ' + made }).click();
+    await expect(page.getByRole('button', { name: 'undo ' + made })).toBeFocused();
+    expect(await shown(request)).toContain(made);
+
+    // the maker sees it once, as merged
+    await page.goto('/gallery');
+    const cells = page.locator('#wall li', { has: page.getByText(made, { exact: true }) });
+    await expect(cells).toHaveCount(1);
+    await expect(cells.locator('.state')).toHaveText('merged');
+
+    // someone else sees it before the things, and can open the page on it
+    const other = await browser.newContext();
+    const theirs = await other.newPage();
+    await still(theirs);
+    await theirs.goto('/gallery');
+    const link = theirs.locator('#wall a', { hasText: made });
+    await expect(link).toContainText('merged');
+    await link.click();
+    await expect(theirs.locator('#id')).toHaveText(made);
+    await other.close();
+  });
+
+  test('what was closed or taken down is not shown, and does not come back by being pushed again', async ({ request }) => {
+    const p = piece();
+    const { id: closed } = await (await push(request, p)).json();
+    expect(closed).toMatch(ID);
+    expect((await review(request, closed, 'public')).status()).toBe(200);
+    expect(await shown(request)).toContain(closed);
+    expect((await review(request, closed, 'refused')).status()).toBe(200);
+    expect(await shown(request)).not.toContain(closed);
+    expect((await push(request, p)).status()).toBe(202);
+    const lists = await (await request.get('/api/review', { headers: { Authorization: 'Bearer preview' } })).json();
+    expect([...lists.waiting, ...lists.public].map((f) => f.id)).not.toContain(closed);
+  });
+
+  test('a visitor can push so many a day', async ({ request }, { project, retry }) => {
+    const from = { 'X-Forwarded-For': `${project.name} ${retry}` };
+    const said = [];
+    for (let i = 0; i < 25; i++) said.push((await push(request, piece(), from)).status());
+    expect(said).toEqual([...Array(24).fill(202), 429]);
+  });
+
+  test('a household that changes its address is still one visitor', async ({ request }, { project, retry }) => {
+    const home = `2001:db8:${project.name.length}${retry}:ab`;
+    const said = [];
+    for (let i = 0; i < 25; i++) said.push((await push(request, piece(), { 'X-Forwarded-For': i % 2 ? `${home}${10 + i}::${i}` : `${home}${10 + i}:1:2:3:${i}` })).status());
+    expect(said.at(-1)).toBe(429);
+    expect((await push(request, piece(), { 'X-Forwarded-For': `2001:db8:${project.name.length}${retry}:cd01::1` })).status()).toBe(202);
+  });
+
+  test('a review says where a piece went, and brings it back', async ({ page, request }) => {
+    const { id: made } = await (await push(request, piece(), { 'X-Forwarded-For': 'review' + Math.random() })).json();
+    await page.goto('/review');
+    await page.getByLabel('key').fill('preview');
+    await page.keyboard.press('Enter');
+    const cell = page.locator('#waiting li', { hasText: made });
+    for (const [way, said, gone] of [['merge', 'merged', false], ['close', 'closed', true]]) {
+      await cell.getByRole('button', { name: way + ' ' + made }).click();
+      await expect(cell.locator('span.state')).toHaveText(said);
+      await expect(cell).toHaveClass(gone ? /gone/ : /^(?!.*gone)/);
+      expect((await shown(request)).includes(made)).toBe(!gone);
+      await cell.getByRole('button', { name: 'undo ' + made }).click();
+      await expect(cell.getByRole('button')).toHaveCount(2);
+      await expect(cell).not.toHaveClass(/gone/);
+      expect(await shown(request)).not.toContain(made);
+    }
+  });
+
+  test('a push that does not get through can be tried again', async ({ page }) => {
+    const made = await make(page);
+    await page.route('**/api/pieces', (route) => route.abort());
+    await page.getByRole('button', { name: 'push ' + made }).click();
+    const again = page.getByRole('button', { name: 'retry ' + made });
+    await expect(again).toHaveText('retry');
+    await page.unroute('**/api/pieces');
+    await again.click();
+    await expect.poll(() => page.evaluate(() => GEO.kept()[0].sent)).toBe(true);
+  });
+});
+
+test('the server takes only pieces, and lets nobody review without the key', async ({ request }) => {
+  const far = piece();
+  far[0] = [50, 0, 0];
+  for (const p of [undefined, 'bar', piece().slice(1), [...piece(), [0, 0, 0]], piece().map(([x, y]) => [x, y, '<b>']), far]) {
+    expect((await push(request, p)).status()).toBe(400);
+  }
+  expect((await request.post('/api/pieces', { data: JSON.stringify({ p: piece() }), headers: { 'Content-Type': 'text/plain' } })).status()).toBe(400);
+  for (const headers of [{}, { Authorization: 'Bearer ' }, { Authorization: 'Bearer nope' }]) {
+    expect((await request.get('/api/review', { headers })).status()).toBe(401);
+    expect((await request.post('/api/review', { headers, data: { id: '0000000', to: 'public' } })).status()).toBe(401);
+  }
+  expect((await request.get('/api/pieces?new')).status()).toBe(400);
+  const list = await (await request.get('/api/pieces')).json();
+  for (const f of list) expect(Object.keys(f).sort()).toEqual(['id', 'p']);
+});
+
+test('the gallery does not wait for a slow server, and does without one that fails', async ({ page }) => {
+  const p = piece();
+  let answer;
+  const asked = new Promise((resolve) => { answer = resolve; });
+  await page.route('**/api/pieces', async (route) => { await asked; await route.fulfill({ json: [{ id: 'abcdef0', p }] }); });
+  await page.goto('/gallery');
+  const pictures = page.locator('#wall li:not(.blank)');
+  const things = await page.evaluate(() => GEO.THINGS.length + 1);
+  await expect(pictures).toHaveCount(things);
+  answer();
+  // late, it hangs last, so nothing moves
+  await expect(pictures).toHaveCount(things + 1);
+  await expect(pictures.last()).toContainText('abcdef0');
+
+  await page.evaluate(() => localStorage.clear());
+  await page.route('**/api/pieces', (route) => route.abort());
+  await page.reload();
+  await expect(pictures).toHaveCount(things);
+});
+
+test('the gallery is found again where it was left, with what others pushed in it', async ({ page }) => {
+  const list = [...Array(9)].map(piece).map((p) => ({ id: SHAPE.hash(p), p }));
+  await page.route('**/api/pieces', async (route) => { await new Promise((done) => setTimeout(done, 80)); await route.fulfill({ json: list }); });
+  await page.goto('/gallery');
+  const lastId = list.at(-1).id;
+  const last = page.locator('#wall li', { hasText: lastId });
+  await expect(last).toBeAttached();
+  await page.evaluate(() => scrollTo(0, 900));
+  await page.waitForTimeout(300); // the browser notes the place a moment later
+  await page.reload();
+  await expect(last).toBeAttached();
+  await expect.poll(() => page.evaluate(() => Math.round(scrollY))).toBe(900);
+  // from someone else's piece, back to where it hangs
+  await last.getByRole('link').click();
+  await expect(id(page)).toHaveText(lastId);
+  await id(page).click();
+  await expect(last).toBeInViewport();
+});
+
+test('a link to what someone pushed opens on it in a browser that has never been here', async ({ page }) => {
+  const p = piece(), made = SHAPE.hash(p);
+  await page.route('**/api/pieces', (route) => route.fulfill({ json: [{ id: made, p }] }));
+  await page.goto('/#' + made);
+  await expect(page.locator('#id')).toHaveText(made);
+  // it stands: the page builds nothing else
+  await page.waitForTimeout(6000);
+  await expect(page.locator('#id')).toHaveText(made);
+  await id(page).click();
+  await expect(page.locator('#wall .now')).toHaveText(made);
+});
+
+test('a link to nothing leaves the page as it is, also without a server', async ({ page }) => {
+  await still(page);
+  await page.goto('/#0123456');
+  await expect(id(page)).toHaveText(ID);
+  expect(await known(page, await id(page).textContent())).toBe(true);
+  await page.route('**/api/pieces', (route) => route.abort());
+  await page.goto('/gallery');
+  await page.goto('/#0123456');
+  await expect(id(page)).toHaveText(ID);
+  expect(await known(page, await id(page).textContent())).toBe(true);
+});
+
+test('a link that is found late leaves a visitor to what they have begun', async ({ page }) => {
+  const p = piece(), made = SHAPE.hash(p);
+  let answer;
+  const asked = new Promise((resolve) => { answer = resolve; });
+  await page.route('**/api/pieces', async (route) => { await asked; await route.fulfill({ json: [{ id: made, p }] }); });
+  await still(page);
+  await page.goto('/#' + made);
+  await expect(id(page)).toHaveText(ID);
+  const before = await id(page).textContent();
+  await page.getByRole('button', { name: 'Bar 1' }).focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(id(page)).not.toHaveText(before);
+  const theirs = await id(page).textContent();
+  expect(theirs).not.toBe(made);
+  const heard = page.waitForResponse('**/api/pieces');
+  answer();
+  await heard;
+  await page.waitForTimeout(300);
+  await expect(id(page)).toHaveText(theirs);
+});
+
+test('what others pushed can be opened when nothing can be stored', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(window, 'localStorage', { get() { throw new DOMException('The operation is insecure.', 'SecurityError'); } });
+  });
+  const p = piece(), made = SHAPE.hash(p);
+  await page.route('**/api/pieces', (route) => route.fulfill({ json: [{ id: made, p }] }));
+  await still(page);
+  await page.goto('/gallery');
+  await page.locator('#wall li', { hasText: made }).getByRole('link').click();
+  await expect(page.locator('#id')).toHaveText(made);
+});
+
 test.describe('without scripts', () => {
   test.use({ javaScriptEnabled: false });
 
@@ -524,8 +759,8 @@ test('the preview server outlives an address it cannot read', async ({ request }
   expect((await request.get('/')).status()).toBe(200);
 });
 
-test('search engines may show the pages, and not the 404 page', async ({ request }) => {
-  for (const [address, kept] of [['/', false], ['/gallery', false], ['/no/such/page', true]]) {
+test('search engines may show the pages, and not the 404 page or the review', async ({ request }) => {
+  for (const [address, kept] of [['/', false], ['/gallery', false], ['/review', true], ['/no/such/page', true]]) {
     const answer = await request.get(address);
     expect(answer.headers()['x-robots-tag'], address).toBeUndefined();
     expect((await answer.text()).includes('noindex'), address).toBe(kept);
