@@ -2,13 +2,12 @@
   font-family: "Instrument Sans";
   src: url("fonts/instrument-sans.woff2") format("woff2");
   font-weight: 400 700;
-  font-stretch: 75% 100%;
   font-display: swap;
 }
 @font-face {
   font-family: "JetBrains Mono";
   src: url("fonts/jetbrains-mono.woff2") format("woff2");
-  font-weight: 100 800;
+  font-weight: 450;
   font-display: swap;
 }
 

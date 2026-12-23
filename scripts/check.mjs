@@ -10,7 +10,7 @@ const ORIGIN = 'https://just-leo.dev';
 const OUT = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 
 // Compressed sizes in bytes. A first visit is the home page and the fonts it asks for.
-const BUDGET = { 'index.html': 20_000, 'gallery.html': 12_000, '404.html': 6_000, 'first visit': 125_000 };
+const BUDGET = { 'index.html': 20_000, 'gallery.html': 12_000, '404.html': 6_000, 'first visit': 60_000 };
 
 const problems = [];
 const isFile = (file) => existsSync(file) && statSync(file).isFile();
