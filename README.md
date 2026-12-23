@@ -51,6 +51,27 @@ visit paints after 0.34 s and can be used after 0.31 s with everything in one fi
 with the files served one by one. Minifying on top gains 0.03 s. That is not worth a dependency, and the source
 stays readable in the browser.
 
+The two fonts are cut down to what the pages use: Instrument Sans without its narrow widths, JetBrains Mono in
+the one weight it is set in. Together they weigh 31 kB instead of 98 kB. `scripts/fonts.sh` does the cutting
+and is run by hand when a font is replaced.
+
+## How fast it is
+
+`npm run measure` loads the live site as a slow phone would: Chromium with a phone's screen, the processor
+slowed six times, and a connection of 1.44 Mbit/s with 562 ms to a round trip. A first visit there:
+
+| | |
+| --- | --- |
+| Received | 53 kB in 3 requests |
+| First paint, with the figure in it | 0.84 s, of which 0.60 s is the wait for the first byte |
+| Fonts in | 1.44 s |
+| Layout shift | none |
+| Frames later than 20 ms while the page builds | none in 12 s |
+| The page's own work in a frame | 0.14 ms |
+
+What this does not show is the cost of blending the parts on a slow graphics chip: the browser in the test
+draws on the processor of the machine it runs on.
+
 ## How it is deployed
 
 Vercel builds every push to `main` with the command in `vercel.json` and puts the result on `just-leo.dev`.
@@ -84,6 +105,8 @@ scripts/
   check.mjs           links, other sites, size budget
   serve.mjs           dist/ served as in production
   images.mjs          draws the icons and the link preview picture
+  fonts.sh            cuts the fonts down to what the pages use
+  measure.mjs         a first visit on a slow phone
 tests/site.spec.js    browser tests
 vercel.json           build command, addresses, headers
 ```
