@@ -150,6 +150,19 @@ test('the page stops building by itself when less motion is asked for halfway', 
   await expect(id(page)).toHaveText(standing);
 });
 
+test('with less motion too, what a visitor made still stands after a look at the gallery', async ({ page }) => {
+  await still(page);
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Bar 1' }).focus();
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowDown');
+  await id(page).click();
+  await expect(page).toHaveURL(/\/gallery#[0-9a-f]{7}$/);
+  const made = new URL(page.url()).hash.slice(1);
+  await page.getByRole('link', { name: 'Léo Thiémard' }).click();
+  await expect(id(page)).toHaveText(made);
+});
+
 test('an old address of the gallery still leads there, with its look and its picture', async ({ page, request }) => {
   const answer = await request.get('/gallery.html?solid', { maxRedirects: 0 });
   expect(answer.status()).toBe(308);

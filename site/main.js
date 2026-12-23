@@ -362,6 +362,7 @@
   }
   function took() {
     moved = true;
+    own = true;
     stay();
   }
   // asked for less motion halfway through a visit, the page stops too
@@ -390,7 +391,8 @@
   /* ---------- building ---------- */
 
   let fig = null;      // what was built last
-  let moved = false;   // whether someone has moved a part since
+  let moved = false;   // whether someone has moved a part since, and it is not kept yet
+  let own = false;     // whether what stands is a visitor's, kept or not
   let building = null; // what to do once the build has landed
 
   // Which bar goes where: the choice that moves them least.
@@ -432,6 +434,7 @@
 
     fig = f;
     moved = false;
+    own = false;
     building = then;
     // the lattice shows while the parts are on their way, as it does under a hand
     bench.classList.toggle('working', !instant);
@@ -523,7 +526,7 @@
     get: () => { try { return sessionStorage.getItem('geo:mine') === '1'; } catch (e) { return false; } },
     set: (on) => { try { sessionStorage.setItem('geo:mine', on ? '1' : ''); } catch (e) { /* no storage, no memory */ } },
   };
-  window.addEventListener('pagehide', () => { note(); tab.set(moved || stood || (!auto && !calm())); keep(); });
+  window.addEventListener('pagehide', () => { note(); tab.set(own || stood || (!auto && !calm())); keep(); });
   for (const type of ['click', 'auxclick']) idEl.addEventListener(type, () => { link(finalId()); keep(); });
   idEl.addEventListener('animationend', () => idEl.classList.remove('drawn'));
 
@@ -799,6 +802,7 @@
       // left as the visitor's own, in this tab: it stands as it was
       fig = THINGS.find((f) => f.id === left.id) || null;
       moved = !fig;
+      own = true;
       auto = false;
       turns();
     } else {
