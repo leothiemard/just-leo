@@ -10,9 +10,6 @@
   document.getElementById('home').href = page;
   document.getElementById('close').href = page;
 
-  // The way to the page that sends and gets pieces. Nothing here depends on it: any failure is only "no".
-  const ask = async (options) => fetch('/api/pieces', { signal: AbortSignal.timeout(10_000), ...options });
-
   const up = new Set(); // the ids that hang here
   function hang(f) {
     const cell = sheet.hang(f);
@@ -32,23 +29,15 @@
   };
 
   let others = GEO.others(); // as this browser last heard it
-  let linked = true;         // the page can be opened on them: it finds them in what is stored
-  const heard = solid ? Promise.resolve() : ask()
-    .then((answer) => (answer.ok ? answer.json() : Promise.reject(answer.status)))
-    .then((list) => {
-      linked = GEO.set('others', list);
-      others = Array.isArray(list) ? list.filter(GEO.valid) : [];
-    })
-    .catch(() => {}); // then what was heard before will do
+  // Without an answer, what was heard before will do.
+  const heard = solid ? Promise.resolve() : GEO.hear().then((list) => { others = list; }, () => {});
 
   // Those that do not hang here yet.
   function hangOthers() {
     letThrough();
     for (const f of others) {
       if (up.has(f.id)) continue;
-      const { a } = hang(f);
-      if (!linked) a.removeAttribute('href');
-      a.append(word('merged'));
+      hang(f).a.append(word('merged'));
     }
   }
 
@@ -72,8 +61,13 @@
       if (button.hasAttribute('aria-disabled')) return;
       offer('pushed', true);
       cell.li.classList.add('sent');
-      const status = await ask({ method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ p: f.p }) })
-        .then((answer) => answer.status, () => 0);
+      const status = await fetch('/api/pieces', {
+        method: 'POST',
+        keepalive: true,
+        signal: AbortSignal.timeout(10_000),
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ p: f.p }),
+      }).then((answer) => answer.status, () => 0);
       if (status === 202) {
         f.sent = true;
         GEO.send(f.id);

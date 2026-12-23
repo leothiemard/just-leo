@@ -88,10 +88,8 @@ const GEO = (() => {
   const valid = (k) => k && /^[0-9a-f]{7}$/.test(k.id)
     && places(k.p)
     && (!solid || (Array.isArray(k.order) && k.order.length === N && KINDS.every((_, i) => k.order.includes(i))));
-  function list(k) {
-    const all = get(k);
-    return Array.isArray(all) ? all.filter(valid).map((f) => ({ order: NAME.order, ...f })) : [];
-  }
+  const clean = (all) => (Array.isArray(all) ? all.filter(valid).map((f) => ({ order: NAME.order, ...f })) : []);
+  const list = (k) => clean(get(k));
   // newest first
   const kept = () => list('kept');
   const write = (list) => set('kept', list.slice(0, 24).map(({ id, t, p, order, sent }) => ({ id, t, p, order: solid ? order : undefined, sent })));
@@ -101,8 +99,11 @@ const GEO = (() => {
   const restore = (made) => write([made, ...kept().filter((k) => k.id !== made.id)].sort((a, b) => (b.t || 0) - (a.t || 0)));
   // pushed: a copy of it has left this browser
   const send = (id) => write(kept().map((k) => (k.id === id ? { ...k, sent: true } : k)));
-  // What other visitors pushed, as the gallery last heard it, so that the page can be opened on one of them.
+  // What other visitors pushed and was merged: as this browser last heard it, and as the server has it now.
   const others = () => list('others');
+  const hear = () => fetch('/api/pieces', { signal: AbortSignal.timeout(10_000) })
+    .then((answer) => (answer.ok ? answer.json() : Promise.reject(answer.status)))
+    .then((all) => { set('others', all); return clean(all); });
   const find = (id) => [...THINGS, NAME, ...kept(), ...others()].find((f) => f.id === id);
 
   /* ---------- light and dark ---------- */
@@ -151,5 +152,5 @@ const GEO = (() => {
     return `translate(${x.toFixed(2)}px, ${y.toFixed(2)}px) translate(-50%, -50%) rotate(${r.toFixed(2)}deg)`;
   }
 
-  return { dark, flip, solid, RAD, BARS, KINDS, SIZE, THINGS, NAME, bounds, idOf, get, set, valid, kept, keep, drop, restore, send, others, find, scale, pose };
+  return { dark, flip, solid, RAD, BARS, KINDS, SIZE, THINGS, NAME, bounds, idOf, get, set, valid, kept, keep, drop, restore, send, others, hear, find, scale, pose };
 })();

@@ -4,7 +4,7 @@ The source of [just-leo.dev](https://just-leo.dev), a personal site: a name, a r
 parts to build things with.
 
 It is plain HTML, CSS and JavaScript, written by hand, with two small functions behind the gallery. There is no
-framework, and building it needs Node and nothing else. The site is not launched yet, so its pages still ask search engines to leave them out.
+framework, and building it needs Node and nothing else.
 
 ## Run it
 
@@ -40,8 +40,8 @@ BASE_URL=https://just-leo.dev npm test   # the same tests against the live site
 - Fonts get a hash of their content in their name and are cached for a year. Pages are checked with the server on
   every visit, which costs a few hundred bytes when nothing changed.
 - Each page carries a content security policy that allows its own inline scripts and style by their hashes, its
-  fonts, and nothing from anywhere else. Only the gallery and the review page may ask a server for something, and
-  only this site's own.
+  fonts, and nothing from anywhere else. The page, the gallery and the review page may ask a server for something,
+  and only this site's own.
 - Pages are served without `.html`, and links are rewritten to match. The old addresses redirect.
 - The canonical address and the tags for link previews are added.
 
@@ -71,6 +71,9 @@ in everyone's gallery, and says `merged`.
   someone fill that up, delete the key `production:waiting` in the database.
 - The gallery hangs with the list this browser got last time, and puts what is new since then at the end. A first
   visit waits for the list, 300 ms at most. Without an answer the gallery is what it was before.
+- Every picture has a link, `/#` and its id, and one that was merged opens in any browser: the page looks up an id it
+  does not know in the public list. Until the answer is there it goes on as usual, and a visitor who has begun
+  something by then is left to it.
 - The pieces are in Upstash Redis, reached over its REST API without a client library. `api/` needs three
   variables on Vercel: `KV_REST_API_URL` and `KV_REST_API_TOKEN`, which come with the database, and `REVIEW_KEY`,
   a long random word. Production and previews keep their pieces apart in the same database.

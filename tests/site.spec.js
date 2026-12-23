@@ -200,7 +200,7 @@ test('the way out of the gallery is in sight wherever it opens', async ({ page }
   await expect(page.locator('#bench')).toBeVisible();
 });
 
-test('the name, the disc and the way out are where the home page has its name, disc and links', async ({ page }) => {
+test('the name, the disc and the way out are where the home page has its name, disc and way in', async ({ page }) => {
   // from the edges of the window: a scroll bar may take room on one page only
   const places = (last) => page.evaluate((last) => {
     const wide = window.innerWidth;
@@ -212,7 +212,7 @@ test('the name, the disc and the way out are where the home page has its name, d
   }, last);
   await page.goto('/');
   await page.evaluate(() => document.fonts.ready);
-  const home = await places('.links a:last-of-type');
+  const home = await places('#id');
   const last = await page.evaluate(() => GEO.NAME.id);
   for (const address of ['/gallery', '/gallery#' + last]) {
     await page.goto('/404');
@@ -222,6 +222,21 @@ test('the name, the disc and the way out are where the home page has its name, d
     for (const [a, b] of [[there.name[0], home.name[0]], [there.name[1], home.name[1]], [there.disc[0], home.disc[0]], [there.disc[1], home.disc[1]], [there.link, home.link]]) {
       expect(Math.abs(a - b), address + ' ' + JSON.stringify([there, home])).toBeLessThan(0.5);
     }
+  }
+});
+
+test('one place opens the gallery and closes it', async ({ page }) => {
+  await still(page);
+  await page.goto('/');
+  await expect(id(page)).toHaveText(ID);
+  const box = await id(page).boundingBox();
+  // either end of the id
+  for (const x of [box.x + 2, box.x + box.width - 2]) {
+    await page.mouse.click(x, box.y + box.height / 2);
+    await expect(page).toHaveURL(/\/gallery#/);
+    await page.mouse.click(x, box.y + box.height / 2);
+    await expect(page.locator('#bench')).toBeVisible();
+    await expect(id(page)).toHaveText(ID);
   }
 });
 
@@ -365,7 +380,7 @@ test.describe('beside a scroll bar that takes room, as on Windows', () => {
       await page.setViewportSize({ width, height: 800 });
       await page.goto('/');
       await page.evaluate(() => document.fonts.ready);
-      const home = await rights('.theme', '.links a:last-of-type');
+      const home = await rights('.theme', '#id');
       await page.goto('/gallery');
       expect(await page.evaluate(() => window.innerWidth - document.documentElement.clientWidth)).toBe(15);
       const there = await rights('.theme', '.close');
@@ -400,7 +415,7 @@ test('the gallery fits its window from the first frame of a resize', async ({ pa
   await expect.poll(() => page.evaluate(() => window.over)).toBeLessThan(0);
 });
 
-test('the line about the keys never runs into the sentence', async ({ page }) => {
+test('the line about the keys never runs into the sentence or the links', async ({ page }) => {
   await still(page);
   for (const width of [721, 760, 781, 1280]) {
     await page.setViewportSize({ width, height: 800 });
@@ -408,8 +423,8 @@ test('the line about the keys never runs into the sentence', async ({ page }) =>
     await page.getByRole('button', { name: 'Bar 1' }).focus();
     await page.keyboard.press('ArrowRight');
     const room = await page.evaluate(() => {
-      const [line, keys] = ['line', 'keys'].map((name) => document.getElementById(name).getBoundingClientRect());
-      return keys.width ? keys.left - line.right : null;
+      const [line, keys, links] = ['#line', '#keys', '.links'].map((name) => document.querySelector(name).getBoundingClientRect());
+      return keys.width ? Math.min(keys.left - line.right, links.left - keys.right) : null;
     });
     if (room !== null) expect(room, `at ${width} px`).toBeGreaterThan(4);
     if (width === 1280) expect(room).not.toBeNull();
@@ -652,13 +667,61 @@ test('the gallery is found again where it was left, with what others pushed in i
   await expect(last).toBeInViewport();
 });
 
-test('what others pushed leads nowhere when nothing can be stored', async ({ page }) => {
+test('a link to what someone pushed opens on it in a browser that has never been here', async ({ page }) => {
+  const p = piece(), made = SHAPE.hash(p);
+  await page.route('**/api/pieces', (route) => route.fulfill({ json: [{ id: made, p }] }));
+  await page.goto('/#' + made);
+  await expect(page.locator('#id')).toHaveText(made);
+  // it stands: the page builds nothing else
+  await page.waitForTimeout(6000);
+  await expect(page.locator('#id')).toHaveText(made);
+  await id(page).click();
+  await expect(page.locator('#wall .now')).toHaveText(made);
+});
+
+test('a link to nothing leaves the page as it is, also without a server', async ({ page }) => {
+  await still(page);
+  await page.goto('/#0123456');
+  await expect(id(page)).toHaveText(ID);
+  expect(await known(page, await id(page).textContent())).toBe(true);
+  await page.route('**/api/pieces', (route) => route.abort());
+  await page.goto('/gallery');
+  await page.goto('/#0123456');
+  await expect(id(page)).toHaveText(ID);
+  expect(await known(page, await id(page).textContent())).toBe(true);
+});
+
+test('a link that is found late leaves a visitor to what they have begun', async ({ page }) => {
+  const p = piece(), made = SHAPE.hash(p);
+  let answer;
+  const asked = new Promise((resolve) => { answer = resolve; });
+  await page.route('**/api/pieces', async (route) => { await asked; await route.fulfill({ json: [{ id: made, p }] }); });
+  await still(page);
+  await page.goto('/#' + made);
+  await expect(id(page)).toHaveText(ID);
+  const before = await id(page).textContent();
+  await page.getByRole('button', { name: 'Bar 1' }).focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(id(page)).not.toHaveText(before);
+  const theirs = await id(page).textContent();
+  expect(theirs).not.toBe(made);
+  const heard = page.waitForResponse('**/api/pieces');
+  answer();
+  await heard;
+  await page.waitForTimeout(300);
+  await expect(id(page)).toHaveText(theirs);
+});
+
+test('what others pushed can be opened when nothing can be stored', async ({ page }) => {
   await page.addInitScript(() => {
     Object.defineProperty(window, 'localStorage', { get() { throw new DOMException('The operation is insecure.', 'SecurityError'); } });
   });
-  await page.route('**/api/pieces', (route) => route.fulfill({ json: [{ id: 'abcdef0', p: piece() }] }));
+  const p = piece(), made = SHAPE.hash(p);
+  await page.route('**/api/pieces', (route) => route.fulfill({ json: [{ id: made, p }] }));
+  await still(page);
   await page.goto('/gallery');
-  await expect(page.locator('#wall li', { hasText: 'abcdef0' }).locator('a')).not.toHaveAttribute('href');
+  await page.locator('#wall li', { hasText: made }).getByRole('link').click();
+  await expect(page.locator('#id')).toHaveText(made);
 });
 
 test.describe('without scripts', () => {
@@ -694,6 +757,14 @@ test('the preview server outlives an address it cannot read', async ({ request }
   expect((await request.get('/%')).status()).toBe(400);
   expect((await request.get('/%E6%97%A5.html', { maxRedirects: 0 })).headers().location).toBe('/%E6%97%A5');
   expect((await request.get('/')).status()).toBe(200);
+});
+
+test('search engines may show the pages, and not the 404 page or the review', async ({ request }) => {
+  for (const [address, kept] of [['/', false], ['/gallery', false], ['/review', true], ['/no/such/page', true]]) {
+    const answer = await request.get(address);
+    expect(answer.headers()['x-robots-tag'], address).toBeUndefined();
+    expect((await answer.text()).includes('noindex'), address).toBe(kept);
+  }
 });
 
 test('answers with the headers the site relies on', async ({ request }) => {

@@ -191,7 +191,7 @@ a, button {
   gap: 24px;
   pointer-events: none;
 }
-.head, .line span, .foot .id, .foot .keys { color: var(--word); mix-blend-mode: difference; }
+.head, .line span, .links, .keys { color: var(--word); mix-blend-mode: difference; }
 .words a, .words button, .line { pointer-events: auto; }
 .head { top: max(var(--m), env(safe-area-inset-top)); align-items: flex-start; }
 /* The words at the foot are blended one by one, as the word that builds is not. For that the foot itself may not be a
@@ -209,9 +209,12 @@ a, button {
   align-content: end;
   align-items: baseline;
 }
-.line span, .line button, .foot .id { position: relative; z-index: 2; }
+.line span, .line button, .links { position: relative; z-index: 2; }
 
 .links { display: flex; align-items: center; gap: 22px; }
+/* What is always in the corner: the way into the gallery, or out of it, and light or dark. */
+.tools { display: flex; align-items: center; gap: 22px; }
+.tools .id { line-height: inherit; }
 
 /* Light or dark: a small disc, half of it filled. It turns over when pressed. */
 .theme {
@@ -282,7 +285,8 @@ a, button {
   padding: 0 var(--right) max(calc(var(--m) * 2), env(safe-area-inset-bottom)) var(--left);
 }
 /* The way out stays in sight: the page opens on the thing the visitor came from, which can be far down.
-   The name and the disc are where they are on the home page, and the cross is where its links are. That page has no
+   The name and the disc are where they are on the home page, and the cross is where its id is, so that one place opens
+   the gallery and closes it. That page has no
    scroll bar: where one takes room here, this line is longer by as much, into the margin beside the bar. */
 .top {
   position: sticky;
@@ -298,7 +302,6 @@ a, button {
 :root:has(> .gallery) { scroll-padding-top: 84px; }
 .home { display: inline-block; font-weight: 700; }
 .home::after { content: ""; position: absolute; inset: -12px; }
-.tools { display: flex; align-items: center; gap: 22px; }
 /* beside a scroll bar there is hardly any margin left for the room around the disc, and it would widen the page */
 @media (pointer: fine) { .tools .theme::after { right: -2px; } }
 /* a small drawn cross */
@@ -312,7 +315,8 @@ a, button {
     linear-gradient(currentColor, currentColor) 50% 50% / 1.5px 100% no-repeat;
   transform: rotate(45deg);
 }
-.close::after { content: ""; position: absolute; inset: -15px -7px -15px -15px; }
+/* as wide as the id it takes the place of: whoever has just pressed that is over the cross */
+.close::after { content: ""; position: absolute; inset: -15px -7px -15px -48px; }
 .plain { margin-top: 26px; }
 
 .wall {
@@ -381,22 +385,18 @@ a, button {
 
 @media (max-width: 720px) {
   body { font-size: 14px; line-height: 20px; }
-  /* the links stay in one row, level with the name */
-  .links { position: absolute; right: 0; top: 0; gap: 14px; }
+  .head .tools { position: absolute; right: 0; top: 0; }
   .tools { gap: 14px; }
-  .links a::after { inset: -12px -7px; }
+  /* no room for the links beside the sentence: they get a row of their own under it */
+  .foot { grid-template-columns: auto; justify-content: start; gap: 16px; }
+  .links { gap: 18px; }
+  .links a::after { inset: -12px -9px; }
   .line { font-size: 22px; line-height: 26px; padding: 9px 0; margin: -9px 0; }
   .id, .wall li { font-size: 12px; }
 }
 /* no room for the line about the keys next to the sentence */
 @media (max-width: 780px) {
   .keys { display: none; }
-}
-/* too narrow for the name and the links side by side */
-@media (max-width: 350px) {
-  .head { flex-direction: column; gap: 8px; }
-  .links { position: static; }
-  .line { font-size: 20px; }
 }
 
 /* two cells across leave little room for the words and the id */
