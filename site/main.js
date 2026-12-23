@@ -479,8 +479,7 @@
         const j = Math.floor(Math.random() * (i + 1));
         [all[i], all[j]] = [all[j], all[i]];
       }
-      // On a new visit the name comes second, and where nothing moves by itself too; on a page loaded again it is
-      // the third, fourth or fifth thing.
+      // On a new visit, and where nothing moves by itself, the name comes second; else third, fourth or fifth.
       if (!bag && fig !== NAME) all.splice(begins || calm() ? 0 : 1 + Math.floor(Math.random() * 3), 0, NAME);
       if (all[0] === fig) all.push(all.shift());
       bag = all;
@@ -517,19 +516,19 @@
     const places = parts.map((p) => { const [x, y, r] = rest(p); return [x, y, upright(r)]; });
     return GEO.keep({ id, t: Date.now(), p: places, order: order() });
   }
-  // Where the parts are is kept too: loaded again, the page goes on from there.
+  // Where the parts are is kept too: from the gallery, the page goes on from there.
   function note() {
     GEO.set('at', { id: finalId(), p: parts.map((p) => { const [x, y, r] = rest(p); return [x, y, upright(r)]; }), order: order() });
   }
-  // In the same tab a page that was the visitor's stays theirs over a reload.
-  const tab = {
-    get: () => { try { return sessionStorage.getItem('geo:mine'); } catch (e) { return null; } },
-    set: (whose) => { try { sessionStorage.setItem('geo:mine', whose); } catch (e) { /* no storage, no memory */ } },
-  };
-  const begins = tab.get() === null; // a new visit: nothing was left in this tab
+  // In the same tab a page that was the visitor's stays theirs, but a reload starts over: not when a phone ended the
+  // page in the background and reloads it, with something not kept yet.
+  let whose = null;
+  try { whose = sessionStorage.getItem('geo:mine'); } catch (e) { /* no storage, no memory */ }
+  if (whose !== 'moved' && performance.getEntriesByType('navigation')[0]?.type === 'reload') whose = null;
+  const begins = whose === null; // a new visit
   function save() {
     note();
-    tab.set(moved ? 'moved' : own || stood || (!auto && !calm()) ? '1' : '');
+    try { sessionStorage.setItem('geo:mine', moved ? 'moved' : own || stood || (!auto && !calm()) ? '1' : ''); } catch (e) { /* the same */ }
   }
   window.addEventListener('pagehide', () => { keep(); save(); });
   // A phone may end a page in the background without telling it. Loaded again, the page knows what was not kept yet.
@@ -807,15 +806,15 @@
   measure();
   const others = THINGS.filter((f) => f.id !== GEO.get('last'));
   const wanted = asked();
-  // A visit opens on the cap, a page loaded again on something else.
+  // A visit opens on the cap, and from the gallery the page goes on to something else.
   const first = wanted || (begins ? THINGS[0] : others[Math.floor(Math.random() * others.length)]);
   // A thing asked for by its id is left standing.
   if (wanted) { auto = false; stood = true; }
   turns();
-  // Loaded again, the page goes on from where it stopped, but not from the name.
+  // It goes on from where it stopped, but not from the name.
   const left = GEO.get('at');
   const usable = GEO.valid(left) && left.id !== NAME.id;
-  const theirs = usable && !wanted && tab.get();
+  const theirs = usable && !wanted && whose;
   if (theirs || (usable && !begins && !calm())) {
     measure(left.p);
     left.p.forEach(([x, y, r], i) => { parts[i].x = x; parts[i].y = y; parts[i].r = r; });

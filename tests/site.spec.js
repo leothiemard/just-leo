@@ -109,11 +109,12 @@ test('a visit opens on the cap, and left alone the page goes on to the name', as
   await expect(id(page)).toHaveText(name, { timeout: 15_000 });
 });
 
-test('a new visit opens on the cap again, and a page loaded again goes on to something else', async ({ page, context }) => {
+test('a new visit opens on the cap again, and a page come back to goes on to something else', async ({ page, context }) => {
   await page.goto('/');
   const cap = await page.evaluate(() => GEO.THINGS[0].id);
   await expect(id(page)).toHaveText(cap);
-  await page.reload();
+  await page.goto('/gallery');
+  await page.goto('/');
   await expect(id(page)).not.toHaveText(cap);
   await expect(id(page)).toHaveText(ID);
   // another tab of the same browser
@@ -137,9 +138,10 @@ test('a press on the page stops the building, and the word that builds hands the
   await expect(page.locator('#say')).toHaveText(ID, { timeout: 15_000 });
 });
 
-test('a page a visitor has changed is still theirs after a reload', async ({ page }) => {
+test('a reload starts over, and what a visitor made is in the gallery', async ({ page }) => {
   await page.goto('/');
-  await expect(id(page)).toHaveText(ID);
+  const [cap, name] = await page.evaluate(() => [GEO.THINGS[0].id, GEO.NAME.id]);
+  await expect(id(page)).toHaveText(cap);
   await page.getByRole('button', { name: 'Bar 1' }).focus();
   await page.keyboard.press('ArrowRight');
   await page.keyboard.press('ArrowDown');
@@ -147,9 +149,13 @@ test('a page a visitor has changed is still theirs after a reload', async ({ pag
   // the id is written a moment after a move
   await page.waitForTimeout(300);
   const made = await id(page).textContent();
+  expect(made).not.toBe(cap);
   await page.reload();
-  await expect(page.locator('html')).toHaveClass(/mine/);
-  await expect(id(page)).toHaveText(made);
+  await expect(id(page)).toHaveText(cap);
+  await expect(page.locator('html')).not.toHaveClass(/mine/);
+  await expect(id(page)).toHaveText(name, { timeout: 15_000 });
+  await page.goto('/gallery');
+  await expect(page.getByRole('button', { name: 'Remove ' + made })).toBeVisible();
 });
 
 test('the page stops building by itself when less motion is asked for halfway', async ({ page }) => {
@@ -318,6 +324,10 @@ test('what a visitor made survives a phone ending the page in the background', a
     Object.assign(localStorage, local);
     Object.assign(sessionStorage, session);
   }, left);
+  // a phone loads such a page again as a reload
+  await page.addInitScript(() => {
+    performance.getEntriesByType = () => [{ type: 'reload' }];
+  });
   await page.goto('/');
   await expect(id(page)).toHaveText(made);
   await expect(page.locator('html')).toHaveClass(/mine/);
