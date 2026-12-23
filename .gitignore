@@ -1,5 +1,8 @@
 .DS_Store
-.vercel
 .env*
 !.env.example
-node_modules
+.vercel
+node_modules/
+dist/
+test-results/
+playwright-report/

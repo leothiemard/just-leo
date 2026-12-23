@@ -1,0 +1,20 @@
+{
+  "name": "just-leo",
+  "description": "The site at just-leo.dev",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs && node scripts/check.mjs",
+    "preview": "node scripts/serve.mjs",
+    "test": "playwright test",
+    "validate": "vnu dist/index.html dist/gallery.html dist/404.html"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.1",
+    "vnu-jar": "26.12.22"
+  }
+}
