@@ -45,7 +45,7 @@ createServer((req, res) => {
   // /gallery.html is /gallery, and /index is /
   const clean = path.replace(/\.html$/, '').replace(/\/index$/, '/');
   if (clean !== path) {
-    res.writeHead(308, { ...head, Location: clean + url.search }).end();
+    res.writeHead(308, { ...head, Location: encodeURI(clean) + url.search }).end();
     return;
   }
 

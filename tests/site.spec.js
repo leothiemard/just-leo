@@ -392,6 +392,7 @@ test('an address that leads nowhere gets the 404 page, in the same dress', async
 test('the preview server outlives an address it cannot read', async ({ request }) => {
   test.skip(Boolean(process.env.BASE_URL), 'only the preview server');
   expect((await request.get('/%')).status()).toBe(400);
+  expect((await request.get('/%E6%97%A5.html', { maxRedirects: 0 })).headers().location).toBe('/%E6%97%A5');
   expect((await request.get('/')).status()).toBe(200);
 });
 
