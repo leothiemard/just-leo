@@ -68,7 +68,7 @@ export function answers({ run, prefix, secret, reviewKey }) {
       // An address with something added to it would go past that, so it gets nothing.
       GET: guarded(async (request) => (new URL(request.url).search ? say(400, { error: 'no such list' }) : say(200,
         (await pieces.list('public')).map(({ id, p }) => ({ id, p })),
-        'public, s-maxage=60, stale-while-revalidate=600, stale-if-error=86400'))),
+        'public, max-age=0, s-maxage=60, stale-while-revalidate=600, stale-if-error=86400'))),
 
       POST: guarded(async (request) => {
         const p = (await json(request))?.p;
