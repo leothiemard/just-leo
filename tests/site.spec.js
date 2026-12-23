@@ -28,6 +28,7 @@ const test = base.extend({
 });
 
 // With less motion the page builds at once and never by itself, so a test knows what it is looking at.
+// The tests of the page building by itself leave the motion on.
 const still = (page) => page.emulateMedia({ reducedMotion: 'reduce' });
 const parts = (page) => page.locator('#bench button.part');
 const id = (page) => page.locator('#id');
@@ -97,6 +98,44 @@ for (const look of ['', '?solid']) {
     });
   });
 }
+
+test('left alone the page goes on building, and on a first visit the name comes second', async ({ page }) => {
+  await page.goto('/');
+  await expect(id(page)).toHaveText(ID);
+  const name = await page.evaluate(() => GEO.NAME.id);
+  expect(await id(page).textContent()).not.toBe(name);
+  await expect(page.locator('html')).not.toHaveClass(/mine/);
+  await expect(id(page)).toHaveText(name, { timeout: 15_000 });
+});
+
+test('a press on the page stops the building, and the word that builds hands the page back', async ({ page }) => {
+  await page.goto('/');
+  await expect(id(page)).toHaveText(ID);
+  const standing = await id(page).textContent();
+  await page.mouse.click(4, 300);
+  await expect(page.locator('html')).toHaveClass(/mine/);
+  // longer than the page waits before it builds the next thing
+  await page.waitForTimeout(5500);
+  await expect(id(page)).toHaveText(standing);
+  await page.getByRole('button', { name: 'build', exact: true }).click();
+  await expect(page.locator('html')).not.toHaveClass(/mine/);
+  await expect(page.locator('#say')).toHaveText(ID, { timeout: 15_000 });
+});
+
+test('a page a visitor has changed is still theirs after a reload', async ({ page }) => {
+  await page.goto('/');
+  await expect(id(page)).toHaveText(ID);
+  await page.getByRole('button', { name: 'Bar 1' }).focus();
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowDown');
+  await expect(page.locator('html')).toHaveClass(/mine/);
+  // the id is written a moment after a move
+  await page.waitForTimeout(300);
+  const made = await id(page).textContent();
+  await page.reload();
+  await expect(page.locator('html')).toHaveClass(/mine/);
+  await expect(id(page)).toHaveText(made);
+});
 
 test('an old address of the gallery still leads there, with its look and its picture', async ({ page, request }) => {
   const answer = await request.get('/gallery.html?solid', { maxRedirects: 0 });
