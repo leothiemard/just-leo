@@ -328,6 +328,9 @@ a, button {
   .links a::after { inset: -12px -7px; }
   .line { font-size: 22px; line-height: 26px; padding: 9px 0; margin: -9px 0; }
   .id, .wall li { font-size: 12px; }
+}
+/* no room for the line about the keys next to the sentence */
+@media (max-width: 780px) {
   .keys { display: none; }
 }
 /* too narrow for the name and the links side by side */

@@ -261,6 +261,22 @@ test.describe('beside a scroll bar that takes room, as on Windows', () => {
   });
 });
 
+test('the line about the keys never runs into the sentence', async ({ page }) => {
+  await still(page);
+  for (const width of [721, 760, 781, 1280]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Bar 1' }).focus();
+    await page.keyboard.press('ArrowRight');
+    const room = await page.evaluate(() => {
+      const [line, keys] = ['line', 'keys'].map((name) => document.getElementById(name).getBoundingClientRect());
+      return keys.width ? keys.left - line.right : null;
+    });
+    if (room !== null) expect(room, `at ${width} px`).toBeGreaterThan(4);
+    if (width === 1280) expect(room).not.toBeNull();
+  }
+});
+
 test('an old address of the gallery still leads there, with its look and its picture', async ({ page, request }) => {
   const answer = await request.get('/gallery.html?solid', { maxRedirects: 0 });
   expect(answer.status()).toBe(308);
