@@ -62,8 +62,9 @@ GitHub Actions runs two workflows:
 
 - `checks` on every push to `main` and every pull request: the build and its static checks, the markup of the
   built pages, and the browser tests in Chromium and WebKit.
-- `production` once Vercel has put a build on the production domains: the browser tests again, against the live
-  site.
+- `production` when Vercel reports a production build, or started by hand: the browser tests again, against
+  the live site. Vercel only reports builds while "repository_dispatch events" is on in the project's Git
+  settings.
 
 ## Layout
 
