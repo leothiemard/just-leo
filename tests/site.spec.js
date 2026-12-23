@@ -326,12 +326,12 @@ test('what a visitor made survives a phone ending the page in the background', a
 });
 
 test('a mouse lying where a part used to be does not stop the building', async ({ page }) => {
-  // the cap, and then the name, which leaves this spot free, in the crown of the cap
+  // the cap, and then the name, which leaves the place of the crown free
   await page.goto('/');
   await expect(id(page)).toHaveText(ID);
   const spot = await page.evaluate(() => {
-    const [x, y, unit] = ['--cx', '--cy', '--u'].map((name) => parseFloat(document.documentElement.style.getPropertyValue(name)));
-    return [x - 1.5 * unit, y - 4 * unit];
+    const [crown] = [...document.querySelectorAll('#bench .bar')].map((bar) => bar.getBoundingClientRect()).sort((a, b) => a.top - b.top);
+    return [crown.x + crown.width / 2, crown.y + crown.height / 2];
   });
   await page.mouse.move(...spot);
   await expect(page.locator('#bench')).toHaveClass(/near/);

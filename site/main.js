@@ -347,7 +347,7 @@
 
   // Left alone, the page goes on building: one thing, a pause, the next. A press on the page, a part taken or a key
   // stops that, and the page stays as it is left. The word that builds hands the page back.
-  // A thing stands about as long as it takes to look over the page, and to take a part before it goes.
+  // A thing stands about as long as it takes to look over the page.
   const FIRST = 5000, HOLD = 7000;
   let auto = !calm(), autoTimer = 0;
   let awaited = '';  // the id of a thing that was asked for and is being looked up
