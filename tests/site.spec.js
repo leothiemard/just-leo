@@ -277,6 +277,28 @@ test('the line about the keys never runs into the sentence', async ({ page }) =>
   }
 });
 
+test('turning the phone leaves what a visitor made of the name', async ({ page }) => {
+  await still(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
+  const name = await page.evaluate(() => GEO.NAME.id);
+  await page.goto('/gallery');
+  await page.goto('/#' + name);
+  await expect(id(page)).toHaveText(name);
+  await page.getByRole('button', { name: 'Bar 1' }).focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(id(page)).not.toHaveText(name);
+  const made = await id(page).textContent();
+  // the gallery opened in another tab: that keeps it, and the page stays
+  await page.evaluate(() => {
+    window.addEventListener('auxclick', (e) => e.preventDefault());
+    document.getElementById('id').dispatchEvent(new MouseEvent('auxclick', { button: 1, bubbles: true, cancelable: true }));
+  });
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.waitForTimeout(300);
+  await expect(id(page)).toHaveText(made);
+});
+
 test('an old address of the gallery still leads there, with its look and its picture', async ({ page, request }) => {
   const answer = await request.get('/gallery.html?solid', { maxRedirects: 0 });
   expect(answer.status()).toBe(308);

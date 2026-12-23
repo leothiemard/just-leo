@@ -784,7 +784,7 @@
         p.y += dy;
         if (p.anim) for (const c of ['from', 'to']) if (p.anim[c]) p.anim[c] = [p.anim[c][0], p.anim[c][1] + dy, p.anim[c][2]];
       }
-      if (fig && fig.tall && !moved && !held.size) arrange(fig, { instant: true, then: building || undefined });
+      if (fig && fig.tall && !own && !held.size) arrange(fig, { instant: true, then: building || undefined });
     }
     measure(parts.map(rest));
     for (const m of [focused, hovered]) mark(m, m.p);
