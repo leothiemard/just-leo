@@ -523,10 +523,16 @@
   }
   // In the same tab a page that was the visitor's stays theirs over a reload.
   const tab = {
-    get: () => { try { return sessionStorage.getItem('geo:mine') === '1'; } catch (e) { return false; } },
-    set: (on) => { try { sessionStorage.setItem('geo:mine', on ? '1' : ''); } catch (e) { /* no storage, no memory */ } },
+    get: () => { try { return sessionStorage.getItem('geo:mine'); } catch (e) { return null; } },
+    set: (whose) => { try { sessionStorage.setItem('geo:mine', whose); } catch (e) { /* no storage, no memory */ } },
   };
-  window.addEventListener('pagehide', () => { note(); tab.set(own || stood || (!auto && !calm())); keep(); });
+  function save() {
+    note();
+    tab.set(moved ? 'moved' : own || stood || (!auto && !calm()) ? '1' : '');
+  }
+  window.addEventListener('pagehide', () => { keep(); save(); });
+  // A phone may end a page in the background without telling it. Loaded again, the page knows what was not kept yet.
+  document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
   for (const type of ['click', 'auxclick']) idEl.addEventListener(type, () => { link(finalId()); keep(); });
   idEl.addEventListener('animationend', () => idEl.classList.remove('drawn'));
 
@@ -801,7 +807,8 @@
     if (theirs) {
       // left as the visitor's own, in this tab: it stands as it was
       fig = THINGS.find((f) => f.id === left.id) || null;
-      own = true; // and it was kept when the page was left
+      own = true;
+      moved = theirs === 'moved';
       auto = false;
       turns();
     } else {

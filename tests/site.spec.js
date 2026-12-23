@@ -178,6 +178,34 @@ test('what a visitor removes from the gallery stays removed', async ({ page }) =
   await expect(page.getByRole('button', { name: /^Remove / })).toHaveCount(0);
 });
 
+test('what a visitor made survives a phone ending the page in the background', async ({ page }) => {
+  await page.goto('/');
+  await expect(id(page)).toHaveText(ID);
+  await page.getByRole('button', { name: 'Bar 1' }).focus();
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowDown');
+  await page.waitForTimeout(300);
+  const made = await id(page).textContent();
+  // the page goes to the background, and nothing it does after that counts: what is stored then is all that is left
+  const left = await page.evaluate(() => {
+    Object.defineProperty(document, 'hidden', { get: () => true });
+    document.dispatchEvent(new Event('visibilitychange'));
+    return [{ ...localStorage }, { ...sessionStorage }];
+  });
+  await page.goto('/404');
+  await page.evaluate(([local, session]) => {
+    localStorage.clear();
+    sessionStorage.clear();
+    Object.assign(localStorage, local);
+    Object.assign(sessionStorage, session);
+  }, left);
+  await page.goto('/');
+  await expect(id(page)).toHaveText(made);
+  await expect(page.locator('html')).toHaveClass(/mine/);
+  await page.goto('/gallery');
+  await expect(page.getByRole('button', { name: 'Remove ' + made })).toBeVisible();
+});
+
 test('an old address of the gallery still leads there, with its look and its picture', async ({ page, request }) => {
   const answer = await request.get('/gallery.html?solid', { maxRedirects: 0 });
   expect(answer.status()).toBe(308);
