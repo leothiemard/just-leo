@@ -277,23 +277,30 @@ a, button {
    and puts each picture in the middle of its cell at the same scale as its neighbours. */
 .gallery {
   --high: max(var(--m), env(safe-area-inset-top));
-  padding: 0 max(var(--m), env(safe-area-inset-right)) max(calc(var(--m) * 2), env(safe-area-inset-bottom)) max(var(--m), env(safe-area-inset-left));
+  --left: max(var(--m), env(safe-area-inset-left));
+  --right: max(var(--m), env(safe-area-inset-right));
+  padding: 0 var(--right) max(calc(var(--m) * 2), env(safe-area-inset-bottom)) var(--left);
 }
-/* The way out stays in sight: the page opens on the thing the visitor came from, which can be far down. */
+/* The way out stays in sight: the page opens on the thing the visitor came from, which can be far down.
+   The name and the disc are where they are on the home page, and the cross is where its links are. That page has no
+   scroll bar: where one takes room here, this line is longer by as much, into the margin beside the bar. */
 .top {
   position: sticky;
-  top: calc(14px + env(safe-area-inset-top) - var(--high));
+  top: 0;
   z-index: 1;
+  margin-right: calc(100% + var(--left) + var(--right) - 100vw);
   padding: var(--high) 0 14px;
   background: var(--ground);
   display: flex;
   justify-content: space-between;
   align-items: center;
 }
-:root:has(> .gallery) { scroll-padding-top: 60px; }
+:root:has(> .gallery) { scroll-padding-top: 84px; }
 .home { display: inline-block; font-weight: 700; }
 .home::after { content: ""; position: absolute; inset: -12px; }
 .tools { display: flex; align-items: center; gap: 22px; }
+/* beside a scroll bar there is hardly any margin left for the room around the disc, and it would widen the page */
+@media (pointer: fine) { .tools .theme::after { right: -2px; } }
 /* a small drawn cross */
 .close { width: 13px; height: 13px; padding: 0; background: none; }
 .close::before {
@@ -305,7 +312,7 @@ a, button {
     linear-gradient(currentColor, currentColor) 50% 50% / 1.5px 100% no-repeat;
   transform: rotate(45deg);
 }
-.close::after { content: ""; position: absolute; inset: -15px -11px; }
+.close::after { content: ""; position: absolute; inset: -15px -7px -15px -15px; }
 .plain { margin-top: 26px; }
 
 .wall {
@@ -376,6 +383,7 @@ a, button {
   body { font-size: 14px; line-height: 20px; }
   /* the links stay in one row, level with the name */
   .links { position: absolute; right: 0; top: 0; gap: 14px; }
+  .tools { gap: 14px; }
   .links a::after { inset: -12px -7px; }
   .line { font-size: 22px; line-height: 26px; padding: 9px 0; margin: -9px 0; }
   .id, .wall li { font-size: 12px; }

@@ -83,7 +83,7 @@ const WALL = (() => {
     W = root.clientWidth;
     const t = Math.min(1, Math.max(0, (W - 390) / 1050));
     const between = (a, b) => Math.round(a + (b - a) * t);
-    const m = Math.round(Math.min(44, Math.max(20, W * 0.03)));
+    const m = Math.round(Math.min(44, Math.max(20, window.innerWidth * 0.03)));
     const set = (k, v) => root.style.setProperty(k, v + 'px');
     const room = W - 2 * m - 1;
     const n = Math.max(2, Math.round(room / 320));

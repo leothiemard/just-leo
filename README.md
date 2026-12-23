@@ -99,9 +99,12 @@ draws on the processor of the machine it runs on.
 ## How it is deployed
 
 Vercel builds every push to `main` with the command in `vercel.json` and puts the result on `just-leo.dev`.
-`www.just-leo.dev`, `just-leo.ch` and `www.just-leo.ch` redirect there. The build command also runs
-`scripts/check.mjs`, so a build with a dead link, a request to another site or a page over its size budget is
-not deployed.
+`just-leo.ch`, `leothiemard.com`, `leothiemard.ch` and the `www.` form of all four redirect there. The build
+command also runs `scripts/check.mjs`, so a build with a dead link, a request to another site or a page over its
+size budget is not deployed.
+
+The DNS of `leothiemard.ch` stays at Infomaniak: other sites live on its subdomains, so only the records of the
+domain itself and of `www` point to Vercel. Moving its nameservers would take those sites down.
 
 GitHub Actions runs two workflows:
 

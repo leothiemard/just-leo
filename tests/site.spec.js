@@ -200,6 +200,31 @@ test('the way out of the gallery is in sight wherever it opens', async ({ page }
   await expect(page.locator('#bench')).toBeVisible();
 });
 
+test('the name, the disc and the way out are where the home page has its name, disc and links', async ({ page }) => {
+  // from the edges of the window: a scroll bar may take room on one page only
+  const places = (last) => page.evaluate((last) => {
+    const wide = window.innerWidth;
+    const box = (el) => el.getBoundingClientRect();
+    const text = document.createRange();
+    text.selectNodeContents(document.querySelector('h1:not(.visually-hidden), .home'));
+    const name = box(text), disc = box(document.querySelector('.theme')), link = box(document.querySelector(last));
+    return { name: [name.left, name.top], disc: [wide - disc.right, disc.top], link: wide - link.right };
+  }, last);
+  await page.goto('/');
+  await page.evaluate(() => document.fonts.ready);
+  const home = await places('.links a:last-of-type');
+  const last = await page.evaluate(() => GEO.NAME.id);
+  for (const address of ['/gallery', '/gallery#' + last]) {
+    await page.goto('/404');
+    await page.goto(address);
+    await page.evaluate(() => document.fonts.ready);
+    const there = await places('.close');
+    for (const [a, b] of [[there.name[0], home.name[0]], [there.name[1], home.name[1]], [there.disc[0], home.disc[0]], [there.disc[1], home.disc[1]], [there.link, home.link]]) {
+      expect(Math.abs(a - b), address + ' ' + JSON.stringify([there, home])).toBeLessThan(0.5);
+    }
+  }
+});
+
 test('a removed picture drops out of its cell, is gone at once, and can be brought back', async ({ page }) => {
   await page.goto('/');
   await expect(id(page)).toHaveText(ID);
@@ -329,12 +354,33 @@ test.describe('beside a scroll bar that takes room, as on Windows', () => {
     })).toBeGreaterThanOrEqual(0);
   });
 
+  test('the scroll bar of the gallery does not move the disc or the way out', async ({ page }) => {
+    await page.addInitScript(() => {
+      const sheet = new CSSStyleSheet();
+      sheet.replaceSync('::-webkit-scrollbar { width: 15px; }');
+      document.adoptedStyleSheets = [sheet];
+    });
+    const rights = (...names) => page.evaluate((names) => names.map((name) => document.querySelector(name).getBoundingClientRect().right), names);
+    for (const width of [1280, 700]) {
+      await page.setViewportSize({ width, height: 800 });
+      await page.goto('/');
+      await page.evaluate(() => document.fonts.ready);
+      const home = await rights('.theme', '.links a:last-of-type');
+      await page.goto('/gallery');
+      expect(await page.evaluate(() => window.innerWidth - document.documentElement.clientWidth)).toBe(15);
+      const there = await rights('.theme', '.close');
+      for (const i of [0, 1]) expect(Math.abs(there[i] - home[i]), `at ${width} px`).toBeLessThan(0.75);
+      // and nothing sticks out to the side
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+    }
+  });
+
   test('a gallery that needs no scroll bar leaves no room for one', async ({ page }) => {
     await page.setViewportSize({ width: 2560, height: 1440 });
     await page.goto('/gallery');
     const [left, right, gutter] = await page.evaluate(() => [
       document.getElementById('home').getBoundingClientRect().left,
-      window.innerWidth - document.getElementById('close').getBoundingClientRect().right,
+      window.innerWidth - document.querySelector('.theme').getBoundingClientRect().right,
       getComputedStyle(document.documentElement).scrollbarGutter,
     ]);
     expect(right).toBe(left);
