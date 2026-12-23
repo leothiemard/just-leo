@@ -47,8 +47,8 @@ BASE_URL=https://just-leo.dev npm test   # the same tests against the live site
 The `?v=` numbers in `site/` only matter when `site/` is served as it is; the build leaves them out.
 
 Nothing is minified. Measured in Chromium on a slow 4G profile with the processor slowed four times, a first
-visit paints after 0.32 s and can be used after 0.30 s with everything in one file, against 0.57 s and 0.59 s
-with the files served one by one. Minifying on top gains 0.02 s. That is not worth a dependency, and the source
+visit paints after 0.34 s and can be used after 0.31 s with everything in one file, against 0.56 s and 0.58 s
+with the files served one by one. Minifying on top gains 0.03 s. That is not worth a dependency, and the source
 stays readable in the browser.
 
 ## How it is deployed
