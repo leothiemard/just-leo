@@ -135,10 +135,10 @@
     H = window.innerHeight;
     tall = W / H < 0.8;
     // on a tall screen the widest thing, eleven units and a bit, still has a margin
-    u = tall ? even(Math.min((W - 28) / 11.1, (H - 200) * 0.94 / 13.6)) : even(Math.min(W * 0.84 / 15, H * 0.52 / 7.5));
+    u = tall ? even(Math.min((W - 28) / 11.1, (H - 230) * 0.94 / 13.6)) : even(Math.min(W * 0.84 / 15, H * 0.52 / 7.5));
     const middle = () => {
       cx = Math.round(W / 2);
-      cy = Math.round(tall ? H / 2 + 12 + 1.3 * u : H / 2 - 0.2 * u);
+      cy = Math.round(tall ? H / 2 + 1.3 * u : H / 2 - 0.2 * u);
     };
     middle();
     if (p && p.some(([x, y]) => !inside(x, y))) {
@@ -172,7 +172,7 @@
   // and so does every part of the solid kind: those do not come to rest on the words.
   let words = [];
   function readWords() {
-    words = [...document.querySelectorAll('.head header, .links, #line, #id')]
+    words = [...document.querySelectorAll('.head header, .tools, .links, #line')]
       .map((el) => el.getBoundingClientRect())
       .filter((b) => b.width)
       .map((b) => [(b.left - cx) / u, (b.top - cy) / u, (b.right - cx) / u, (b.bottom - cy) / u]);

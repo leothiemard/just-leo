@@ -198,7 +198,7 @@ test('the way out of the gallery is in sight wherever it opens', async ({ page }
   await expect(page.locator('#bench')).toBeVisible();
 });
 
-test('the name, the disc and the way out are where the home page has its name, disc and links', async ({ page }) => {
+test('the name, the disc and the way out are where the home page has its name, disc and way in', async ({ page }) => {
   // from the edges of the window: a scroll bar may take room on one page only
   const places = (last) => page.evaluate((last) => {
     const wide = window.innerWidth;
@@ -210,7 +210,7 @@ test('the name, the disc and the way out are where the home page has its name, d
   }, last);
   await page.goto('/');
   await page.evaluate(() => document.fonts.ready);
-  const home = await places('.links a:last-of-type');
+  const home = await places('#id');
   const last = await page.evaluate(() => GEO.NAME.id);
   for (const address of ['/gallery', '/gallery#' + last]) {
     await page.goto('/404');
@@ -220,6 +220,21 @@ test('the name, the disc and the way out are where the home page has its name, d
     for (const [a, b] of [[there.name[0], home.name[0]], [there.name[1], home.name[1]], [there.disc[0], home.disc[0]], [there.disc[1], home.disc[1]], [there.link, home.link]]) {
       expect(Math.abs(a - b), address + ' ' + JSON.stringify([there, home])).toBeLessThan(0.5);
     }
+  }
+});
+
+test('one place opens the gallery and closes it', async ({ page }) => {
+  await still(page);
+  await page.goto('/');
+  await expect(id(page)).toHaveText(ID);
+  const box = await id(page).boundingBox();
+  // either end of the id
+  for (const x of [box.x + 2, box.x + box.width - 2]) {
+    await page.mouse.click(x, box.y + box.height / 2);
+    await expect(page).toHaveURL(/\/gallery#/);
+    await page.mouse.click(x, box.y + box.height / 2);
+    await expect(page.locator('#bench')).toBeVisible();
+    await expect(id(page)).toHaveText(ID);
   }
 });
 
@@ -363,7 +378,7 @@ test.describe('beside a scroll bar that takes room, as on Windows', () => {
       await page.setViewportSize({ width, height: 800 });
       await page.goto('/');
       await page.evaluate(() => document.fonts.ready);
-      const home = await rights('.theme', '.links a:last-of-type');
+      const home = await rights('.theme', '#id');
       await page.goto('/gallery');
       expect(await page.evaluate(() => window.innerWidth - document.documentElement.clientWidth)).toBe(15);
       const there = await rights('.theme', '.close');
@@ -398,7 +413,7 @@ test('the gallery fits its window from the first frame of a resize', async ({ pa
   await expect.poll(() => page.evaluate(() => window.over)).toBeLessThan(0);
 });
 
-test('the line about the keys never runs into the sentence', async ({ page }) => {
+test('the line about the keys never runs into the sentence or the links', async ({ page }) => {
   await still(page);
   for (const width of [721, 760, 781, 1280]) {
     await page.setViewportSize({ width, height: 800 });
@@ -406,8 +421,8 @@ test('the line about the keys never runs into the sentence', async ({ page }) =>
     await page.getByRole('button', { name: 'Bar 1' }).focus();
     await page.keyboard.press('ArrowRight');
     const room = await page.evaluate(() => {
-      const [line, keys] = ['line', 'keys'].map((name) => document.getElementById(name).getBoundingClientRect());
-      return keys.width ? keys.left - line.right : null;
+      const [line, keys, links] = ['#line', '#keys', '.links'].map((name) => document.querySelector(name).getBoundingClientRect());
+      return keys.width ? Math.min(keys.left - line.right, links.left - keys.right) : null;
     });
     if (room !== null) expect(room, `at ${width} px`).toBeGreaterThan(4);
     if (width === 1280) expect(room).not.toBeNull();
