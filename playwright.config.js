@@ -1,6 +1,6 @@
 import { defineConfig, devices } from '@playwright/test';
 
-// The tests run against a fresh build served as in production, or against a live site: BASE_URL=https://just-leo.dev
+// The tests run against a fresh build served as in production, or against a live site: BASE_URL=https://leothiemard.com
 const live = process.env.BASE_URL;
 const port = Number(process.env.PORT) || 4173;
 

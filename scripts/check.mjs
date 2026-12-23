@@ -6,7 +6,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { brotliCompressSync } from 'node:zlib';
 
-const ORIGIN = 'https://just-leo.dev';
+const ORIGIN = 'https://leothiemard.com';
 const OUT = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 
 // Compressed sizes in bytes. A first visit is the home page and the fonts it asks for.

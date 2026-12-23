@@ -11,7 +11,7 @@ import { basename, dirname, extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { brotliCompressSync } from 'node:zlib';
 
-const ORIGIN = 'https://just-leo.dev';
+const ORIGIN = 'https://leothiemard.com';
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const SRC = join(ROOT, 'site');
 const OUT = join(ROOT, 'dist');

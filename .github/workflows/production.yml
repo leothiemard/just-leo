@@ -34,7 +34,7 @@ jobs:
       - run: npx playwright install --with-deps chromium webkit
       - run: npm test
         env:
-          BASE_URL: https://just-leo.dev
+          BASE_URL: https://leothiemard.com
       - uses: actions/upload-artifact@v7
         if: failure()
         with:

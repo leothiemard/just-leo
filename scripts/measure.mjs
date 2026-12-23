@@ -6,7 +6,7 @@
 
 import { chromium } from '@playwright/test';
 
-const address = process.argv[2] ?? 'https://just-leo.dev/';
+const address = process.argv[2] ?? 'https://leothiemard.com/';
 const runs = Number(process.argv[3]) || 5;
 const WATCH = 26_000; // long enough for the page to build twice by itself
 

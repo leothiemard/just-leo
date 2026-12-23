@@ -1,6 +1,6 @@
 # just-leo
 
-The site at just-leo.dev. `README.md` is for visitors of the repository and stays short: what the site is and how to run it. How something works is told in a comment beside it, and what to know before a change is told here.
+The site at leothiemard.com. `README.md` is for visitors of the repository and stays short: what the site is and how to run it. How something works is told in a comment beside it, and what to know before a change is told here.
 
 - `site/` is the source and `dist/` is built from it. Edit `site/` and keep it working when served as it is (`python3 -m http.server --directory site`); there, raise the `?v=` number of a file you changed. Anything done to them for production (inlining, hashes, the security policy, preview tags) belongs in `scripts/build.mjs`.
 - The site and its build have no dependencies; the two packages serve the tests. A dependency, a framework or a request to another site is the maintainers' decision: ask first.

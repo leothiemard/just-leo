@@ -1,6 +1,6 @@
-<p align="center"><a href="https://just-leo.dev"><img src=".github/icon.svg" width="88" height="88" alt=""></a></p>
+<p align="center"><a href="https://leothiemard.com"><img src=".github/icon.svg" width="88" height="88" alt=""></a></p>
 <h1 align="center">just-leo</h1>
-<p align="center">My personal site: <a href="https://just-leo.dev">just-leo.dev</a></p>
+<p align="center">My personal site: <a href="https://leothiemard.com">leothiemard.com</a></p>
 
 <p align="center"><img src="site/og.png" width="640" alt="A person, a bird, a rabbit and a house made of bars, rings and small blue blocks, between four plain patterns"></p>
 
