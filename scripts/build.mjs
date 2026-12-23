@@ -64,6 +64,8 @@ const linked = pages.map((file) => basename(file, '.html')).filter((name) => nam
 
 // What a page shows when its address is shared. The words are the page's own.
 const description = /<meta name="description" content="([^"]*)">/.exec(read('index.html'))?.[1] ?? fail('index.html has no description');
+// Apps keep a picture by its address, so the address changes when the picture does.
+const picture = `${ORIGIN}/og.png?v=${sha256(readFileSync(join(SRC, 'og.png')), 'hex').slice(0, 12)}`;
 function preview(html, address) {
   const title = /<title>([^<]*)<\/title>/.exec(html)?.[1] ?? fail(`${address} has no title`);
   return [
@@ -72,7 +74,7 @@ function preview(html, address) {
     `<meta property="og:url" content="${ORIGIN}${address}">`,
     `<meta property="og:title" content="${title}">`,
     `<meta property="og:description" content="${description}">`,
-    `<meta property="og:image" content="${ORIGIN}/og.png">`,
+    `<meta property="og:image" content="${picture}">`,
     '<meta property="og:image:width" content="1200">',
     '<meta property="og:image:height" content="630">',
     '<meta name="twitter:card" content="summary_large_image">',

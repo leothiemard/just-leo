@@ -8,5 +8,5 @@ The site at just-leo.dev. `README.md` covers how to run, build, test and deploy 
 - The site is launched: only the 404 page carries `noindex`.
 - A push to `main` goes live. Before one, run `npm run build`, `npm test` and `npm run validate`.
 - The pages must keep working with scripts off, with storage blocked, and under their content security policy. Scripts set styles through `element.style`; a `style` attribute or an inline handler in markup is blocked.
-- After changing the icon in the page heads or the drawing in `<noscript>`, run `node scripts/images.mjs` and commit the pictures it writes.
+- After changing the icon in the page heads (the same in all three pages) or a thing in `parts.js` that the link preview shows, run `node scripts/images.mjs` and commit the pictures it writes.
 - The fonts in `site/fonts/` hold only what the pages use: Instrument Sans at its full width, JetBrains Mono at weight 450 in ASCII. Text that needs more means cutting them again with `scripts/fonts.sh`.
