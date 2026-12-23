@@ -350,7 +350,8 @@
   const FIRST = 2600, HOLD = 4800;
   let auto = !calm(), autoTimer = 0;
   let stood = false; // a thing was asked for by its id, and stands until something else is built
-  let aim = null; // the part under the mouse
+  let aim = null;    // the part under the mouse
+  let mouseAt = null; // where the mouse is, in pixels
   function turns() {
     root.classList.toggle('mine', !auto);
     if (!auto) clearTimeout(autoTimer);
@@ -465,6 +466,8 @@
     const then = building;
     building = null;
     bench.classList.remove('working');
+    // the part under a mouse that lies still may have gone elsewhere
+    if (aim && !held.size) hover(under(units(mouseAt), 2));
     note();
     if (then) then();
   }
@@ -617,6 +620,7 @@
     const was = trail.get(e.pointerId), now = [e.clientX, e.clientY];
     const mouse = e.pointerType === 'mouse';
     if (mouse || was) trail.set(e.pointerId, now);
+    if (mouse) mouseAt = now;
     takeOff(e);
     const h = held.get(e.pointerId);
     if (h) { drag(h, e); return; }

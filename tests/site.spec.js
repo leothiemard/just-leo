@@ -206,6 +206,23 @@ test('what a visitor made survives a phone ending the page in the background', a
   await expect(page.getByRole('button', { name: 'Remove ' + made })).toBeVisible();
 });
 
+test('a mouse lying where a part used to be does not stop the building', async ({ page }) => {
+  // always the first thing, a square of bars, and then the name, which leaves the middle of the page free
+  await page.addInitScript(() => { Math.random = () => 0; });
+  await page.goto('/');
+  await expect(id(page)).toHaveText(ID);
+  const middle = await page.evaluate(() => ['--cx', '--cy'].map((name) => parseFloat(document.documentElement.style.getPropertyValue(name))));
+  await page.mouse.move(...middle);
+  await expect(page.locator('#bench')).toHaveClass(/near/);
+  const build = page.getByRole('button', { name: 'build', exact: true });
+  await build.focus();
+  await page.keyboard.press('Enter');
+  const name = await page.evaluate(() => GEO.NAME.id);
+  await expect(page.locator('#say')).toHaveText(name, { timeout: 15_000 });
+  await expect(page.locator('#bench')).not.toHaveClass(/near/);
+  await expect(id(page)).not.toHaveText(name, { timeout: 15_000 });
+});
+
 test('an old address of the gallery still leads there, with its look and its picture', async ({ page, request }) => {
   const answer = await request.get('/gallery.html?solid', { maxRedirects: 0 });
   expect(answer.status()).toBe(308);
