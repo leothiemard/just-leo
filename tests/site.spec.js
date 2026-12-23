@@ -151,7 +151,11 @@ test('the page stops building by itself when less motion is asked for halfway', 
 });
 
 test('with less motion too, what a visitor made still stands after a look at the gallery', async ({ page }) => {
-  await still(page);
+  // In Chromium the setting that is emulated is gone by the time a page is left. A visitor's own is not.
+  await page.addInitScript(() => {
+    const ask = window.matchMedia.bind(window);
+    window.matchMedia = (query) => (query.includes('prefers-reduced-motion') ? { matches: true, addEventListener() {} } : ask(query));
+  });
   await page.goto('/');
   await page.getByRole('button', { name: 'Bar 1' }).focus();
   await page.keyboard.press('ArrowRight');
