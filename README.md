@@ -4,7 +4,7 @@ The source of [just-leo.dev](https://just-leo.dev), a personal site: a name, a r
 parts to build things with.
 
 It is plain HTML, CSS and JavaScript, written by hand. There is no framework, and building it needs Node and
-nothing else. The site is not launched yet, so its pages still ask search engines to leave them out.
+nothing else.
 
 ## Run it
 

@@ -524,6 +524,14 @@ test('the preview server outlives an address it cannot read', async ({ request }
   expect((await request.get('/')).status()).toBe(200);
 });
 
+test('search engines may show the pages, and not the 404 page', async ({ request }) => {
+  for (const [address, kept] of [['/', false], ['/gallery', false], ['/no/such/page', true]]) {
+    const answer = await request.get(address);
+    expect(answer.headers()['x-robots-tag'], address).toBeUndefined();
+    expect((await answer.text()).includes('noindex'), address).toBe(kept);
+  }
+});
+
 test('answers with the headers the site relies on', async ({ request }) => {
   const home = await request.get('/');
   const html = await home.text();

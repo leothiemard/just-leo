@@ -5,7 +5,7 @@ The site at just-leo.dev. `README.md` covers how to run, build, test and deploy 
 - `site/` is written by hand. Edit those files directly and keep them working when served as they are, without the build. Anything done to them for production (inlining, hashes, the security policy, preview tags) belongs in `scripts/build.mjs`.
 - The site and its build have no dependencies; the two packages serve the tests. A dependency, a framework or a request to another site is the maintainers' decision: ask first.
 - The words and the look of the pages are settled. Change them only when asked.
-- `noindex` stays in every page until the maintainers launch the site.
+- The site is launched: only the 404 page carries `noindex`.
 - A push to `main` goes live. Before one, run `npm run build`, `npm test` and `npm run validate`.
 - The pages must keep working with scripts off, with storage blocked, and under their content security policy. Scripts set styles through `element.style`; a `style` attribute or an inline handler in markup is blocked.
 - After changing the icon in the page heads or the drawing in `<noscript>`, run `node scripts/images.mjs` and commit the pictures it writes.
