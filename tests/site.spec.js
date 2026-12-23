@@ -1,0 +1,165 @@
+// What the site has to keep doing, in a desktop Chromium and a phone-sized WebKit.
+// Every test also fails on an error in the console, on a file that does not load,
+// and on any request that leaves the site.
+
+import { test as base, expect } from '@playwright/test';
+
+const ID = /^[0-9a-f]{7}$/;
+
+const test = base.extend({
+  page: async ({ page, baseURL }, use) => {
+    const wrong = [];
+    const site = new URL(baseURL).origin;
+    page.on('pageerror', (error) => wrong.push('error: ' + error.message));
+    page.on('console', (message) => {
+      // a file that does not load is reported below, with its address
+      if (message.type() === 'error' && !message.text().startsWith('Failed to load resource')) wrong.push('console: ' + message.text());
+    });
+    page.on('request', (request) => {
+      const url = request.url();
+      if (!url.startsWith('data:') && new URL(url).origin !== site) wrong.push('request to another site: ' + url);
+    });
+    page.on('response', (response) => {
+      if (response.status() >= 400 && response.request().resourceType() !== 'document') wrong.push(`${response.status()} ${response.url()}`);
+    });
+    await use(page);
+    expect(wrong).toEqual([]);
+  },
+});
+
+// With less motion the page builds at once and never by itself, so a test knows what it is looking at.
+const still = (page) => page.emulateMedia({ reducedMotion: 'reduce' });
+const parts = (page) => page.locator('#bench button.part');
+const id = (page) => page.locator('#id');
+const known = (page, shown) => page.evaluate((shown) => [...GEO.THINGS, GEO.NAME].some((thing) => thing.id === shown), shown);
+
+for (const look of ['', '?solid']) {
+  test.describe(look ? 'the solid look' : 'the page', () => {
+    test('builds a thing out of the parts', async ({ page }) => {
+      await still(page);
+      await page.goto('/' + look);
+      await expect(parts(page)).toHaveCount(await page.evaluate(() => GEO.KINDS.length));
+      await expect(id(page)).toHaveText(ID);
+      expect(await known(page, await id(page).textContent())).toBe(true);
+      await expect(page.locator('#bench')).toHaveClass(look ? /solid/ : /cut/);
+    });
+
+    test('builds another when asked', async ({ page }) => {
+      await still(page);
+      await page.goto('/' + look);
+      await expect(id(page)).toHaveText(ID);
+      const first = await id(page).textContent();
+      await page.getByRole('button', { name: 'build', exact: true }).click();
+      await expect(page.locator('#say')).toHaveText(ID);
+      const second = await page.locator('#say').textContent();
+      expect(second).not.toBe(first);
+      expect(await known(page, second)).toBe(true);
+      await expect(id(page)).toHaveText(second);
+    });
+
+    test('builds in motion too', async ({ page }) => {
+      await page.goto('/' + look);
+      await page.getByRole('button', { name: 'build', exact: true }).click();
+      await expect(page.locator('#say')).toHaveText(ID, { timeout: 15_000 });
+      expect(await known(page, await page.locator('#say').textContent())).toBe(true);
+    });
+
+    test('shows everything in the gallery', async ({ page }) => {
+      await page.goto('/gallery' + look);
+      const pictures = page.locator('#wall li:not(.blank)');
+      await expect(pictures).toHaveCount(await page.evaluate(() => GEO.THINGS.length + 1));
+      for (const label of await pictures.locator('.id').allTextContents()) expect(label).toMatch(ID);
+      await expect(page.locator('body')).toHaveClass(look ? /solid/ : /cut/);
+    });
+
+    test('keeps what a visitor makes, and opens on it again', async ({ page }) => {
+      await still(page);
+      await page.goto('/' + look);
+      await expect(id(page)).toHaveText(ID);
+      const before = await id(page).textContent();
+
+      await page.getByRole('button', { name: 'Bar 1' }).focus();
+      await page.keyboard.press('ArrowRight');
+      await page.keyboard.press('ArrowDown');
+      await expect(id(page)).not.toHaveText(before);
+      const made = await id(page).textContent();
+      expect(made).toMatch(ID);
+
+      await id(page).click();
+      await expect(page).toHaveURL(new RegExp(`/gallery${look.replace('?', '\\?')}#${made}$`));
+      const mine = page.locator('#wall li', { has: page.getByRole('button', { name: 'Remove ' + made }) });
+      await expect(mine.locator('.id')).toHaveClass(/now/);
+
+      await mine.getByRole('link').click();
+      await expect(page).toHaveURL(new RegExp(`/${look.replace('?', '\\?')}$`));
+      await expect(id(page)).toHaveText(made);
+    });
+  });
+}
+
+test('an old address of the gallery still leads there, with its look and its picture', async ({ page, request }) => {
+  const answer = await request.get('/gallery.html?solid', { maxRedirects: 0 });
+  expect(answer.status()).toBe(308);
+  expect(answer.headers().location).toBe('/gallery?solid');
+
+  await page.goto('/gallery.html?solid#0000000');
+  await expect(page).toHaveURL(/\/gallery\?solid#0000000$/);
+  await expect(page.locator('body')).toHaveClass(/solid/);
+});
+
+test('works when nothing can be stored', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(window, 'localStorage', { get() { throw new DOMException('The operation is insecure.', 'SecurityError'); } });
+  });
+  await still(page);
+  await page.goto('/');
+  await expect(id(page)).toHaveText(ID);
+  await page.getByRole('button', { name: 'build', exact: true }).click();
+  await expect(page.locator('#say')).toHaveText(ID);
+  await id(page).click();
+  await expect(page.locator('#wall li:not(.blank)')).toHaveCount(await page.evaluate(() => GEO.THINGS.length + 1));
+});
+
+test.describe('without scripts', () => {
+  test.use({ javaScriptEnabled: false });
+
+  test('the page still says who and where, and shows the parts', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    await expect(page.getByRole('navigation').getByRole('link')).toHaveCount(3);
+    await expect(page.locator('svg.still')).toBeVisible();
+    await expect(page.locator('#line')).toBeVisible();
+  });
+
+  test('the gallery says what it needs', async ({ page }) => {
+    await page.goto('/gallery');
+    await expect(page.locator('noscript p')).toBeVisible();
+    await expect(page.getByRole('link').first()).toHaveAttribute('href', './');
+  });
+});
+
+test('an address that leads nowhere gets the 404 page, in the same dress', async ({ page }) => {
+  const answer = await page.goto('/no/such/page');
+  expect(answer.status()).toBe(404);
+  await expect(page.getByRole('link')).toHaveAttribute('href', '/');
+  await expect(page.locator('main p')).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  expect(await page.evaluate(() => document.fonts.check('500 15px "Instrument Sans"'))).toBe(true);
+  expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).not.toBe('rgba(0, 0, 0, 0)');
+});
+
+test('answers with the headers the site relies on', async ({ request }) => {
+  const home = await request.get('/');
+  const html = await home.text();
+  expect(home.headers()['x-content-type-options']).toBe('nosniff');
+  expect(home.headers()['x-frame-options']).toBe('DENY');
+  expect(home.headers()['content-security-policy']).toContain("frame-ancestors 'none'");
+  expect(home.headers()['cache-control']).toContain('must-revalidate');
+  expect(html).toContain('<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'sha256-');
+
+  // a font never changes under its name, so it is kept for good
+  const font = /<link rel="preload" href="(\/fonts\/[^"]+\.woff2)"/.exec(html)[1];
+  expect((await request.get(font)).headers()['cache-control']).toBe('public, max-age=31536000, immutable');
+
+  for (const file of ['/favicon.ico', '/apple-touch-icon.png', '/og.png']) expect((await request.get(file)).status()).toBe(200);
+});
