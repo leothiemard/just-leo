@@ -2,6 +2,7 @@ name: production
 
 # Vercel tells this repository when a production build is ready, and when it has been put on the production
 # domains. The browser tests then run once more, against the live site. Whichever of the two comes last wins.
+# It only tells while "repository_dispatch events" is on in the project's Git settings. Until then, start this by hand.
 on:
   repository_dispatch:
     types: [vercel.deployment.success, vercel.deployment.promoted]

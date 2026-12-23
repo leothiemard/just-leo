@@ -1,7 +1,7 @@
-// Draws the three pictures the site serves besides its pages: favicon.ico and apple-touch-icon.png from the
-// icon written in the head of the pages, and og.png, shown where the address is shared, from four things the
-// parts can be and four plain shapes. The results are kept in site/. Run it again only when the icon or one of those
-// things changes: node scripts/images.mjs (it needs the Chromium that the browser tests use).
+// Draws the pictures that are kept in the repository. From the icon written in the head of the pages: favicon.ico,
+// apple-touch-icon.png, and .github/icon.svg for the README. And og.png, shown where the address is shared, from four
+// things the parts can be and four plain shapes. Run it again only when the icon or one of those things changes:
+// node scripts/images.mjs (it needs the Chromium that the browser tests use).
 
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -15,6 +15,8 @@ const css = readFileSync(join(SRC, 'style.css'), 'utf8');
 const colour = (name) => new RegExp(`--${name}: (#[0-9a-f]{6});`).exec(css)[1];
 const [paper, coal, accent] = ['paper', 'coal', 'accent'].map(colour);
 const icon = decodeURIComponent(/<link rel="icon" href="data:image\/svg\+xml,([^"]+)">/.exec(home)[1]);
+
+writeFileSync(join(SRC, '..', '.github', 'icon.svg'), icon + '\n');
 
 const browser = await chromium.launch();
 async function draw(width, height, body, background) {
