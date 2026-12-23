@@ -223,6 +223,25 @@ test('a mouse lying where a part used to be does not stop the building', async (
   await expect(id(page)).not.toHaveText(name, { timeout: 15_000 });
 });
 
+test('a part moved as soon as the page is there stays where it was put', async ({ page }) => {
+  await page.goto('/');
+  await expect(id(page)).toHaveText(ID);
+  // the second visit starts from where the first one stopped, and builds a moment later
+  await page.addInitScript(() => document.addEventListener('DOMContentLoaded', () => {
+    const bar = document.querySelector('#bench .bar');
+    if (!bar) return;
+    for (const key of ['ArrowRight', 'ArrowDown']) bar.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+    window.put = bar.style.transform;
+  }));
+  await page.goto('/gallery');
+  await page.goto('/');
+  await page.waitForTimeout(1000);
+  const [put, now] = await page.evaluate(() => [window.put, document.querySelector('#bench .bar').style.transform]);
+  expect(put).toMatch(/^translate/);
+  expect(now).toBe(put);
+  await expect(page.locator('html')).toHaveClass(/mine/);
+});
+
 test('an old address of the gallery still leads there, with its look and its picture', async ({ page, request }) => {
   const answer = await request.get('/gallery.html?solid', { maxRedirects: 0 });
   expect(answer.status()).toBe(308);

@@ -816,7 +816,8 @@
       auto = false;
       turns();
     } else {
-      setTimeout(() => { if (!fig && !held.size) arrange(first, { then: () => idle(FIRST) }); }, 260);
+      // unless a visitor was quicker
+      setTimeout(() => { if (!fig && !held.size && !moved && (auto || wanted)) arrange(first, { then: () => idle(FIRST) }); }, 260);
     }
   } else {
     arrange(first, { instant: true, then: () => idle(FIRST) });
