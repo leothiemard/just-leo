@@ -22,7 +22,7 @@ const GEO = (() => {
   // None is much more than eleven units wide or high, so that all of them fit a phone and a low window.
   // A visit opens on the first.
   const CUT = {
-    cap: { bars: [[-1.02, -4.45, -12], ...[-2, -1, 0, 1].map((x) => [x, 2.5, 90]), [-0.5, 5, 0]], o: [-0.5, -2], acc: [1.94, -4.97, -12] },
+    cap: { bars: [[-1.02, -4.45, -12], ...[-2, -1, 0, 1].map((x) => [x, 2.5, 90]), [-1, 3.5, 90]], o: [-0.5, -2], acc: [1.94, -4.97, -12] },
     eclipse: { bars: rows.map((y) => [0, y, 0]), o: [0, 0], acc: [0, -3.9, 0] },
     person: { bars: [[0, 0.5, 0], [0, 1.5, 0], [-1.5, 4, 90], [1.5, 4, 90], from(-2.3, 0.75, -120), from(2.45, 0.3, 75)], o: [0, -2.5], acc: [3.9, 4.9, 0] },
     nut: { bars: spokes([90, 150, 210, 270, 330, 30], 0, 0, 3.964).map((c, i) => [...c, i * 60]), o: [0, 0], acc: [4.6, -3.7, -33] },
