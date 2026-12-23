@@ -242,6 +242,25 @@ test('a part moved as soon as the page is there stays where it was put', async (
   await expect(page.locator('html')).toHaveClass(/mine/);
 });
 
+test.describe('beside a scroll bar that takes room, as on Windows', () => {
+  test.use({ isMobile: false, hasTouch: false, viewport: { width: 1280, height: 800 } });
+
+  test('the gallery leaves the same margin on both sides', async ({ page }) => {
+    await page.addInitScript(() => {
+      const sheet = new CSSStyleSheet();
+      sheet.replaceSync('::-webkit-scrollbar { width: 15px; }');
+      document.adoptedStyleSheets = [sheet];
+    });
+    await page.goto('/gallery');
+    expect(await page.evaluate(() => window.innerWidth - document.documentElement.clientWidth)).toBe(15);
+    // how much wider the margin on the right is than the one on the left: only what the columns could not share out
+    await expect.poll(() => page.evaluate(() => {
+      const wall = document.getElementById('wall').getBoundingClientRect();
+      return document.documentElement.clientWidth - wall.right - wall.left;
+    })).toBeGreaterThanOrEqual(0);
+  });
+});
+
 test('an old address of the gallery still leads there, with its look and its picture', async ({ page, request }) => {
   const answer = await request.get('/gallery.html?solid', { maxRedirects: 0 });
   expect(answer.status()).toBe(308);
