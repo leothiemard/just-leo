@@ -115,7 +115,7 @@ test('a press on the page stops the building, and the word that builds hands the
   await page.mouse.click(4, 300);
   await expect(page.locator('html')).toHaveClass(/mine/);
   // longer than the page waits before it builds the next thing
-  await page.waitForTimeout(5500);
+  await page.waitForTimeout(8000);
   await expect(id(page)).toHaveText(standing);
   await page.getByRole('button', { name: 'build', exact: true }).click();
   await expect(page.locator('html')).not.toHaveClass(/mine/);
@@ -146,7 +146,7 @@ test('the page stops building by itself when less motion is asked for halfway', 
   await expect(page.locator('#bench')).not.toHaveClass(/working/);
   const standing = await id(page).textContent();
   // longer than the page waits before it builds the next thing
-  await page.waitForTimeout(5500);
+  await page.waitForTimeout(8000);
   await expect(id(page)).toHaveText(standing);
 });
 
@@ -182,6 +182,66 @@ test('what a visitor removes from the gallery stays removed', async ({ page }) =
   await expect(page.getByRole('button', { name: /^Remove / })).toHaveCount(0);
 });
 
+test('the way out of the gallery is in sight wherever it opens', async ({ page }) => {
+  await page.goto('/gallery');
+  const last = await page.evaluate(() => GEO.NAME.id);
+  await page.goto('/');
+  await page.goto('/gallery#' + last);
+  expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(100);
+  const home = page.getByRole('link', { name: 'Léo Thiémard' });
+  await expect(home).toBeInViewport({ ratio: 1 });
+  const close = page.getByRole('link', { name: 'Close' });
+  await expect(close).toBeInViewport({ ratio: 1 });
+  // a press where it is seen, without scrolling to it first
+  const box = await close.boundingBox();
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  await expect(page.locator('#bench')).toBeVisible();
+});
+
+test('a removed picture drops out of its cell, is gone at once, and can be brought back', async ({ page }) => {
+  await page.goto('/');
+  await expect(id(page)).toHaveText(ID);
+  await page.getByRole('button', { name: 'Bar 1' }).focus();
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowDown');
+  await id(page).click();
+  const cell = page.locator('#wall li').first();
+  const kept = () => page.evaluate(() => GEO.kept().length);
+  // how many parts of the picture are at least partly in the cell
+  const seen = () => cell.evaluate((li) => {
+    const end = li.getBoundingClientRect().bottom;
+    return [...li.querySelectorAll('.part')].filter((part) => part.getBoundingClientRect().top < end).length;
+  });
+  const parts = await seen();
+  expect(parts).toBeGreaterThan(0);
+  await page.getByRole('button', { name: /^Remove / }).click();
+  expect(await kept()).toBe(0);
+  await expect.poll(seen).toBe(0);
+  await expect(cell.getByText('Undo')).toBeVisible();
+  await page.getByRole('button', { name: /^Undo/ }).click();
+  expect(await kept()).toBe(1);
+  await expect.poll(seen).toBe(parts);
+  await page.reload();
+  await expect(page.getByRole('button', { name: /^Remove / })).toHaveCount(1);
+});
+
+test('the word that builds looks the same whoever has the page, and over a part', async ({ page }) => {
+  await page.goto('/');
+  const build = page.getByRole('button', { name: 'build', exact: true });
+  const look = () => build.evaluate((el) => { const s = getComputedStyle(el); return [s.color, s.backgroundColor, s.width]; });
+  await expect(page.locator('html')).not.toHaveClass(/mine/);
+  const before = await look();
+  expect(before[0]).not.toBe(before[1]);
+  await page.mouse.click(4, 300);
+  await expect(page.locator('html')).toHaveClass(/mine/);
+  expect(await look()).toEqual(before);
+  // blended with what is under it, it would turn over
+  expect(await build.evaluate((el) => {
+    for (let at = el; at; at = at.parentElement) if (getComputedStyle(at).mixBlendMode !== 'normal') return at.className || at.tagName;
+    return null;
+  })).toBeNull();
+});
+
 test('what a visitor made survives a phone ending the page in the background', async ({ page }) => {
   await page.goto('/');
   await expect(id(page)).toHaveText(ID);
@@ -211,12 +271,15 @@ test('what a visitor made survives a phone ending the page in the background', a
 });
 
 test('a mouse lying where a part used to be does not stop the building', async ({ page }) => {
-  // always the first thing, a square of bars, and then the name, which leaves the middle of the page free
+  // always the first thing, a square of bars, and then the name, which leaves this spot free, between two arms of the E
   await page.addInitScript(() => { Math.random = () => 0; });
   await page.goto('/');
   await expect(id(page)).toHaveText(ID);
-  const middle = await page.evaluate(() => ['--cx', '--cy'].map((name) => parseFloat(document.documentElement.style.getPropertyValue(name))));
-  await page.mouse.move(...middle);
+  const spot = await page.evaluate(() => {
+    const [x, y, unit] = ['--cx', '--cy', '--u'].map((name) => parseFloat(document.documentElement.style.getPropertyValue(name)));
+    return [x, y + unit / 4];
+  });
+  await page.mouse.move(...spot);
   await expect(page.locator('#bench')).toHaveClass(/near/);
   const build = page.getByRole('button', { name: 'build', exact: true });
   await build.focus();
@@ -224,7 +287,7 @@ test('a mouse lying where a part used to be does not stop the building', async (
   const name = await page.evaluate(() => GEO.NAME.id);
   await expect(page.locator('#say')).toHaveText(name, { timeout: 15_000 });
   await expect(page.locator('#bench')).not.toHaveClass(/near/);
-  await expect(id(page)).not.toHaveText(name, { timeout: 15_000 });
+  await expect(id(page)).not.toHaveText(name, { timeout: 25_000 });
 });
 
 test('a part moved as soon as the page is there stays where it was put', async ({ page }) => {
@@ -269,7 +332,7 @@ test.describe('beside a scroll bar that takes room, as on Windows', () => {
     await page.goto('/gallery');
     const [left, right, gutter] = await page.evaluate(() => [
       document.getElementById('home').getBoundingClientRect().left,
-      window.innerWidth - document.querySelector('.theme').getBoundingClientRect().right,
+      window.innerWidth - document.getElementById('close').getBoundingClientRect().right,
       getComputedStyle(document.documentElement).scrollbarGutter,
     ]);
     expect(right).toBe(left);

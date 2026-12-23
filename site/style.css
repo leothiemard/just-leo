@@ -189,13 +189,27 @@ a, button {
   display: flex;
   justify-content: space-between;
   gap: 24px;
-  color: var(--word);
-  mix-blend-mode: difference;
   pointer-events: none;
 }
+.head, .line span, .foot .id, .foot .keys { color: var(--word); mix-blend-mode: difference; }
 .words a, .words button, .line { pointer-events: auto; }
 .head { top: max(var(--m), env(safe-area-inset-top)); align-items: flex-start; }
-.foot { bottom: max(var(--m), env(safe-area-inset-bottom)); align-items: baseline; }
+/* The words at the foot are blended one by one, as the word that builds is not. For that the foot itself may not be a
+   layer: it is as high as the page, not fixed, and has no place in the stack. */
+.foot {
+  position: absolute;
+  top: 0;
+  height: 100vh;
+  height: 100dvh;
+  z-index: auto;
+  --low: max(var(--m), env(safe-area-inset-bottom));
+  padding-bottom: var(--low);
+  display: grid;
+  grid-template-columns: auto auto;
+  align-content: end;
+  align-items: baseline;
+}
+.line span, .line button, .foot .id { position: relative; z-index: 2; }
 
 .links { display: flex; align-items: center; gap: 22px; }
 
@@ -214,26 +228,21 @@ a, button {
 .theme:focus-visible { border-radius: 50%; }
 
 .line { font-size: 28px; line-height: 32px; letter-spacing: -0.015em; padding: 6px 0; margin: -6px 0; }
-/* The sentence is left alone while the page builds by itself. Once the page is the visitor's, the word that builds
-   becomes a block, like the bars: pressing it hands the page back. It leads nowhere.
-   Black in this blend lets the ground show through, so the letters are cut out of the block. */
+/* The word that builds is a block, like the bars: it leads nowhere. It looks the same whoever's turn it is, and whatever
+   lies under it. */
 .line button {
-  background: none;
-  padding: 0 0 0.04em;
-  transition: transform 0.12s ease, padding 0.28s cubic-bezier(0.3, 0.7, 0.2, 1), margin 0.28s cubic-bezier(0.3, 0.7, 0.2, 1), background-color 0.2s, color 0.2s;
-}
-.mine .line button, .line button.self {
-  background: var(--word);
-  color: #000;
+  background: var(--piece);
+  color: var(--ground);
   padding: 0 0.28em 0.04em;
   margin: 0 0.05em;
+  transition: transform 0.12s ease;
 }
 .line button:active { transform: scale(0.95); }
-.line button:focus-visible { outline-color: var(--word); }
+.line button:focus-visible { outline-color: var(--piece); }
 
 .id { font: 450 13px/20px var(--mono); }
 /* which keys do what, there while a part has the keyboard */
-.keys { position: absolute; left: 50%; bottom: 0; transform: translateX(-50%); font: 450 13px/20px var(--mono); padding-bottom: 2px; white-space: nowrap; }
+.keys { position: absolute; z-index: 2; left: 50%; bottom: var(--low); transform: translateX(-50%); font: 450 13px/20px var(--mono); padding-bottom: 2px; white-space: nowrap; }
 
 /* room for a finger, not seen */
 .line button::after, .id::after, .links a::after { content: ""; position: absolute; inset: -14px -8px; }
@@ -267,17 +276,42 @@ a, button {
 /* A ruled sheet of square cells. The script gives the number of columns and the size of a cell, in whole pixels,
    and puts each picture in the middle of its cell at the same scale as its neighbours. */
 .gallery {
-  padding: max(var(--m), env(safe-area-inset-top)) max(var(--m), env(safe-area-inset-right)) max(calc(var(--m) * 2), env(safe-area-inset-bottom)) max(var(--m), env(safe-area-inset-left));
+  --high: max(var(--m), env(safe-area-inset-top));
+  padding: 0 max(var(--m), env(safe-area-inset-right)) max(calc(var(--m) * 2), env(safe-area-inset-bottom)) max(var(--m), env(safe-area-inset-left));
 }
-.top { display: flex; justify-content: space-between; align-items: center; }
+/* The way out stays in sight: the page opens on the thing the visitor came from, which can be far down. */
+.top {
+  position: sticky;
+  top: calc(14px + env(safe-area-inset-top) - var(--high));
+  z-index: 1;
+  padding: var(--high) 0 14px;
+  background: var(--ground);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+:root:has(> .gallery) { scroll-padding-top: 60px; }
 .home { display: inline-block; font-weight: 700; }
 .home::after { content: ""; position: absolute; inset: -12px; }
-.plain { margin-top: 40px; }
+.tools { display: flex; align-items: center; gap: 22px; }
+/* a small drawn cross */
+.close { width: 13px; height: 13px; padding: 0; background: none; }
+.close::before {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  background:
+    linear-gradient(currentColor, currentColor) 50% 50% / 100% 1.5px no-repeat,
+    linear-gradient(currentColor, currentColor) 50% 50% / 1.5px 100% no-repeat;
+  transform: rotate(45deg);
+}
+.close::after { content: ""; position: absolute; inset: -15px -11px; }
+.plain { margin-top: 26px; }
 
 .wall {
   list-style: none;
   padding: 0;
-  margin-top: var(--top);
+  margin-top: calc(var(--top) - 14px);
   display: grid;
   grid-template-columns: repeat(var(--n), var(--cell));
   width: calc(var(--n) * var(--cell) + 1px);
@@ -291,12 +325,14 @@ a, button {
   border-bottom: 1px solid var(--rule);
   font: 450 13px/20px var(--mono);
 }
-.wall a { position: absolute; inset: 0; display: block; background: none; padding: 0; }
+.wall a { position: absolute; inset: 0; display: block; overflow: hidden; background: none; padding: 0; }
 .wall a:not([href]) { cursor: default; }
 
-.art { position: absolute; transition: opacity 0.25s; }
-.art .ink, .art .over { position: absolute; inset: calc(-1 * var(--pad)); }
-.gone .art { opacity: 0.12; }
+.art, .art .ink, .art .over { position: absolute; inset: 0; }
+.art { isolation: isolate; } /* its accent stays under the id, and under the line at the top */
+/* Removed, a picture comes apart and its parts drop out of the cell, the lowest first. Undone, they come back up. */
+.moving .part { transition: transform 0.4s cubic-bezier(0.2, 0.7, 0.2, 1) var(--back); }
+.moving.gone .part { transition: transform 0.5s cubic-bezier(0.55, 0, 0.9, 0.55) var(--wait); }
 
 .wall .id { position: absolute; left: var(--in); bottom: calc(var(--in) - 3px); font: inherit; background: linear-gradient(currentColor, currentColor) 0 100% / 0 1px no-repeat; }
 .wall .id::before, .wall .id::after { content: none; }
@@ -305,10 +341,15 @@ a, button {
 .wall a[href]:focus-visible { outline-offset: -4px; }
 .wall a[href]:focus-visible .id { background-size: 100% 1px; }
 
-/* a small drawn minus, or a plus once the thing is taken down */
+.gone .id { text-decoration: line-through; }
+
+/* a small drawn minus, and once the thing is removed the word that brings it back */
 .off { position: absolute; right: var(--in); bottom: calc(var(--in) + 2px); width: 11px; height: 11px; padding: 0; background: none; }
-.off::before, .gone .off span { content: ""; position: absolute; left: 0; top: 5px; width: 11px; height: 1.5px; background: currentColor; }
-.gone .off span { left: 5px; top: 0; width: 1.5px; height: 11px; }
+.off::before { content: ""; position: absolute; left: 0; top: 5px; width: 11px; height: 1.5px; background: currentColor; }
+.off span { display: none; }
+.gone .off { width: auto; height: auto; bottom: calc(var(--in) - 3px); padding: 0; font: inherit; background: linear-gradient(currentColor, currentColor) 0 100% / 100% 1px no-repeat; }
+.gone .off::before { content: none; }
+.gone .off span { display: inline; }
 .off::after { content: ""; position: absolute; inset: -14px; }
 
 @media (hover: hover) {

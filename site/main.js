@@ -346,8 +346,9 @@
   /* ---------- whose turn it is ---------- */
 
   // Left alone, the page goes on building: one thing, a pause, the next. A press on the page, a part taken or a key
-  // stops that, and the page stays as it is left. The word that builds is marked then: it hands the page back.
-  const FIRST = 2600, HOLD = 4800;
+  // stops that, and the page stays as it is left. The word that builds hands the page back.
+  // A thing stands long enough to be looked at, and for a visitor to take a part before it goes.
+  const FIRST = 5000, HOLD = 14000;
   let auto = !calm(), autoTimer = 0;
   let stood = false; // a thing was asked for by its id, and stands until something else is built
   let aim = null;    // the part under the mouse
@@ -377,16 +378,11 @@
     if (!auto) return;
     // not under a hand, and not while someone is about to take a part
     if (held.size || aim || building || bench.contains(document.activeElement) || parts.some((p) => p.anim)) { idle(900); return; }
-    // The first few times, the word that builds is pressed as the page builds: that is the control for it.
-    if (pressed0++ < 3) {
-      build.classList.add('self');
-      redraw(build);
-      setTimeout(() => build.classList.remove('self'), 950);
-    }
+    // The word that builds is pressed as the page builds: that is the control for it.
+    redraw(build);
     arrange(next(), { then: () => idle(HOLD) });
   }
-  let pressed0 = 0;
-  document.addEventListener('visibilitychange', () => idle(1600));
+  document.addEventListener('visibilitychange', () => idle(FIRST));
   window.addEventListener('pageshow', (e) => { if (e.persisted) idle(HOLD); });
 
   /* ---------- building ---------- */

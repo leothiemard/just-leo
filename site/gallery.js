@@ -3,12 +3,13 @@
   'use strict';
 
   const { solid, BARS, KINDS, THINGS, NAME, bounds } = GEO;
-  const PAD = 4; // room around a picture for the soft edge of a turned part
+  const SPIN = [-35, 50, 25, -60, 40, -25, 0, 70]; // how far each part turns as it drops out of a picture
   const root = document.documentElement;
   const wall = document.getElementById('wall');
   const home = document.getElementById('home');
   const page = './' + (solid ? '?solid' : '');
   home.href = page;
+  document.getElementById('close').href = page;
   document.body.classList.add(solid ? 'solid' : 'cut');
 
   const div = (name) => { const el = document.createElement('div'); el.className = name; return el; };
@@ -26,25 +27,31 @@
     }
     art.append(ink, over);
     const b = bounds(f.p);
+    // Taken down, the parts lie below the cell, each turned its own way.
+    let last = null, down = false;
     // In the middle of its room, on whole pixels. Everything has the same unit, unless it is too big for that.
-    art.fit = (unit, left, top, w, h) => {
+    art.fit = (...room) => {
+      last = room;
+      const [unit, left, top, w, h] = room;
       const u = Math.max(2, Math.min(unit, 2 * Math.floor(Math.min(w / b.w, h / b.h) / 2)));
       const x0 = Math.round(-b.x0 * u), y0 = Math.round(-b.y0 * u);
       const aw = x0 + Math.round(b.x1 * u), ah = y0 + Math.round(b.y1 * u);
-      art.style.width = aw + 'px';
-      art.style.height = ah + 'px';
-      art.style.left = left + Math.round((w - aw) / 2) + 'px';
-      art.style.top = top + Math.round((h - ah) / 2) + 'px';
+      const ox = left + Math.round((w - aw) / 2) + x0, oy = top + Math.round((h - ah) / 2) + y0;
+      const fall = down ? top + h + 3 * u : 0;
       GEO.scale(art, u);
-      f.p.forEach(([x, y, r], i) => { els[i].style.transform = GEO.pose(PAD + x0 + x * u, PAD + y0 + y * u, r); });
+      f.p.forEach(([x, y, r], i) => { els[i].style.transform = GEO.pose(ox + x * u, oy + y * u + fall, r + (down ? SPIN[i] : 0)); });
     };
+    f.p.map((c, i) => [c[1], i]).sort((p, q) => q[0] - p[0]).forEach(([, i], k) => {
+      els[i].style.setProperty('--wait', k * 35 + 'ms');
+      els[i].style.setProperty('--back', (els.length - 1 - k) * 20 + 'ms');
+    });
+    art.drop = (away) => { down = away; art.fit(...last); };
     return art;
   }
 
   /* ---------- the wall ---------- */
 
   let arts = [];
-  const gone = new Set(); // taken down, but still there until the page is left
 
   function hang(f, own) {
     const li = document.createElement('li'), a = document.createElement('a'), art = picture(f);
@@ -59,14 +66,22 @@
       const off = document.createElement('button');
       off.type = 'button';
       off.className = 'off';
-      off.append(document.createElement('span'));
+      const undo = document.createElement('span');
+      undo.textContent = 'Undo';
+      off.append(undo);
       off.setAttribute('aria-label', 'Remove ' + f.id);
+      let away = false, timer = 0;
+      // It is removed at once. The empty cell stays until the page is left, to bring it back from.
       off.addEventListener('click', () => {
-        const away = !gone.delete(f.id);
-        if (away) gone.add(f.id);
+        away = !away;
+        if (away) GEO.drop(f.id); else GEO.restore(f);
+        clearTimeout(timer);
+        li.classList.add('moving');
+        timer = setTimeout(() => li.classList.remove('moving'), 1000);
         li.classList.toggle('gone', away);
+        art.drop(away);
         if (away) a.removeAttribute('href'); else a.href = page + '#' + f.id;
-        off.setAttribute('aria-label', (away ? 'Restore ' : 'Remove ') + f.id);
+        off.setAttribute('aria-label', away ? 'Undo, bring back ' + f.id : 'Remove ' + f.id);
       });
       li.append(off);
     }
@@ -85,7 +100,6 @@
     const n = Math.max(2, Math.round(room / 320));
     const cell = Math.floor(room / n), inset = between(12, 18), foot = inset + 22;
     set('--m', m);
-    set('--pad', PAD);
     set('--top', between(40, 56));
     set('--cell', cell);
     set('--in', inset);
@@ -113,7 +127,6 @@
   function show() {
     wall.textContent = '';
     arts = [];
-    gone.clear();
     for (const f of GEO.kept()) hang(f, true);
     for (const f of [...THINGS, NAME]) hang(f, false);
     fit();
@@ -126,7 +139,6 @@
   window.addEventListener('resize', fit);
   // a bar with a style of its own takes its room a moment later
   new ResizeObserver(() => requestAnimationFrame(again)).observe(root);
-  window.addEventListener('pagehide', () => { if (gone.size) GEO.drop(gone); });
   // Come back to with the browser's own button, the page may be as it was left.
   window.addEventListener('pageshow', (e) => { if (e.persisted) show(); });
   window.addEventListener('keydown', (e) => { if (e.key === 'Escape') location.href = page; });
