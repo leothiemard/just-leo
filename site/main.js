@@ -68,6 +68,7 @@
   function mark(m, p) {
     m.p = p;
     m.el.hidden = !p;
+    if (m === focused) $('keys').hidden = !p;
     if (!p) return;
     m.el.style.width = p.w * u + 10 + 'px';
     m.el.style.height = p.h * u + 10 + 'px';
@@ -133,7 +134,8 @@
     W = window.innerWidth;
     H = window.innerHeight;
     tall = W / H < 0.8;
-    u = tall ? even(Math.min(W * 0.82 / 9, (H - 200) * 0.94 / 13.6)) : even(Math.min(W * 0.84 / 15, H * 0.52 / 7.5));
+    // on a tall screen the widest thing, eleven units and a bit, still has a margin
+    u = tall ? even(Math.min((W - 28) / 11.1, (H - 200) * 0.94 / 13.6)) : even(Math.min(W * 0.84 / 15, H * 0.52 / 7.5));
     const middle = () => {
       cx = Math.round(W / 2);
       cy = Math.round(tall ? H / 2 + 12 + 1.3 * u : H / 2 - 0.2 * u);
@@ -149,6 +151,7 @@
     GEO.scale(root, u);
     root.style.setProperty('--cx', cx + 'px');
     root.style.setProperty('--cy', cy + 'px');
+    readWords();
   }
   // how far the middle of a part may go: half a unit from the edge of the page
   const limits = () => [0.5 - cx / u, (W - cx) / u - 0.5, 0.5 - cy / u, (H - cy) / u - 0.5];
@@ -165,12 +168,39 @@
 
   /* ---------- places ---------- */
 
+  // The words have to stay readable. A black part laid on them only turns them over, but the accent hides them,
+  // and so does every part of the solid kind: those do not come to rest on the words.
+  let words = [];
+  function readWords() {
+    words = [...document.querySelectorAll('.head header, .links, #line, #id')]
+      .map((el) => el.getBoundingClientRect())
+      .filter((b) => b.width)
+      .map((b) => [(b.left - cx) / u, (b.top - cy) / u, (b.right - cx) / u, (b.bottom - cy) / u]);
+  }
+  function clear(p, x, y, r) {
+    if (!solid && p.kind !== 'accent') return [x, y];
+    const c = Math.abs(Math.cos(r * RAD)), s = Math.abs(Math.sin(r * RAD)), gap = 0.2;
+    const hw = p.kind === 'ring' ? p.w / 2 : (c * p.w + s * p.h) / 2, hh = p.kind === 'ring' ? p.h / 2 : (s * p.w + c * p.h) / 2;
+    const [x0, x1, y0, y1] = limits();
+    for (const [l, t, rt, b] of words) {
+      if (x + hw <= l - gap || x - hw >= rt + gap || y + hh <= t - gap || y - hh >= b + gap) continue;
+      // the shortest way off that stays on the page
+      const ways = [[l - gap - hw, y], [rt + gap + hw, y], [x, t - gap - hh], [x, b + gap + hh]]
+        .filter(([a, d]) => a >= x0 && a <= x1 && d >= y0 && d <= y1)
+        .sort((a, d) => Math.hypot(a[0] - x, a[1] - y) - Math.hypot(d[0] - x, d[1] - y));
+      if (ways.length) [x, y] = ways[0];
+    }
+    return [x, y];
+  }
+
   // Bars and the ring land on the lattice. The accent goes wherever it is put.
   function landing(p, x = p.x, y = p.y, r = p.r) {
     const [x0, x1, y0, y1] = limits();
-    if (p.kind === 'accent') return [clamp(x, x0, x1), clamp(y, y0, y1), r];
+    if (p.kind === 'accent') return [...clear(p, clamp(x, x0, x1), clamp(y, y0, y1), r), r];
     const on = (v, a, b) => clamp(half(v), Math.ceil(a * 2) / 2, Math.floor(b * 2) / 2);
-    return [on(x, x0, x1), on(y, y0, y1), p.kind === 'ring' ? 0 : Math.round(r / 15) * 15];
+    r = p.kind === 'ring' ? 0 : Math.round(r / 15) * 15;
+    [x, y] = clear(p, x, y, r);
+    return [on(x, x0, x1), on(y, y0, y1), r];
   }
   // where a part is, or will be once it has stopped
   function rest(p) {
@@ -319,6 +349,7 @@
   // stops that, and the page stays as it is left. The word that builds is marked then: it hands the page back.
   const FIRST = 2600, HOLD = 4800;
   let auto = !calm(), autoTimer = 0;
+  let stood = false; // a thing was asked for by its id, and stands until something else is built
   let aim = null; // the part under the mouse
   function turns() {
     root.classList.toggle('mine', !auto);
@@ -342,8 +373,15 @@
     if (!auto) return;
     // not under a hand, and not while someone is about to take a part
     if (held.size || aim || building || bench.contains(document.activeElement) || parts.some((p) => p.anim)) { idle(900); return; }
+    // The first few times, the word that builds is pressed as the page builds: that is the control for it.
+    if (pressed0++ < 3) {
+      build.classList.add('self');
+      redraw(build);
+      setTimeout(() => build.classList.remove('self'), 950);
+    }
     arrange(next(), { then: () => idle(HOLD) });
   }
+  let pressed0 = 0;
   document.addEventListener('visibilitychange', () => idle(1600));
   window.addEventListener('pageshow', (e) => { if (e.persisted) idle(HOLD); });
 
@@ -393,6 +431,8 @@
     fig = f;
     moved = false;
     building = then;
+    // the lattice shows while the parts are on their way, as it does under a hand
+    bench.classList.toggle('working', !instant);
     if (THINGS.includes(f)) GEO.set('last', f.id);
     plan = f.order.map((i) => takes[i]);
     if (instant || !solid) { restack(plan); plan = null; }
@@ -408,7 +448,7 @@
         return;
       }
       const d = Math.hypot(at[0] - p.x, at[1] - p.y) + Math.abs(at[2] - p.r) / 45;
-      const wait = turn++ * 85 * slow;
+      const wait = turn++ * 110 * slow;
       if (d < 0.01) { p.anim = null; return; }
       const ms = clamp(480 + d * 26, 480, 860) * slow;
       end = Math.max(end, wait + ms);
@@ -419,12 +459,14 @@
   function landed() {
     const then = building;
     building = null;
+    bench.classList.remove('working');
     note();
     if (then) then();
   }
 
   // The next thing to build. Every one comes round before any comes twice.
   let bag = null;
+  const fresh = !GEO.get('last');
   function next() {
     if (!bag || !bag.length) {
       const all = bag ? [...THINGS, NAME] : THINGS.filter((f) => f !== fig);
@@ -432,8 +474,9 @@
         const j = Math.floor(Math.random() * (i + 1));
         [all[i], all[j]] = [all[j], all[i]];
       }
-      // The page opens on the first thing of the first round; the name comes third, fourth or fifth.
-      if (!bag && fig !== NAME) all.splice(1 + Math.floor(Math.random() * 3), 0, NAME);
+      // The page opens on something else. On a first visit the name comes straight after it, and where nothing
+      // moves by itself too; on later visits it is the third, fourth or fifth thing.
+      if (!bag && fig !== NAME) all.splice(fresh || calm() ? 0 : 1 + Math.floor(Math.random() * 3), 0, NAME);
       if (all[0] === fig) all.push(all.shift());
       bag = all;
     }
@@ -473,7 +516,12 @@
   function note() {
     GEO.set('at', { id: finalId(), p: parts.map((p) => { const [x, y, r] = rest(p); return [x, y, upright(r)]; }), order: order() });
   }
-  window.addEventListener('pagehide', () => { note(); keep(); });
+  // In the same tab a page that was the visitor's stays theirs over a reload.
+  const tab = {
+    get: () => { try { return sessionStorage.getItem('geo:mine') === '1'; } catch (e) { return false; } },
+    set: (on) => { try { sessionStorage.setItem('geo:mine', on ? '1' : ''); } catch (e) { /* no storage, no memory */ } },
+  };
+  window.addEventListener('pagehide', () => { note(); tab.set(moved || stood || (!auto && !calm())); keep(); });
   for (const type of ['click', 'auxclick']) idEl.addEventListener(type, () => { link(finalId()); keep(); });
   idEl.addEventListener('animationend', () => idEl.classList.remove('drawn'));
 
@@ -686,6 +734,7 @@
     redraw(build);
     if (keep()) redraw(idEl);
     sayEl.textContent = '';
+    stood = false;
     auto = !calm();
     turns();
     arrange(next(), { then: () => { sayEl.textContent = finalId(); idle(HOLD); } });
@@ -706,6 +755,7 @@
     if (!f) return;
     keep();
     stay();
+    stood = true;
     arrange(f);
   });
 
@@ -731,19 +781,29 @@
   const wanted = asked();
   const first = wanted || others[Math.floor(Math.random() * others.length)];
   // A thing asked for by its id is left standing.
-  if (wanted) auto = false;
+  if (wanted) { auto = false; stood = true; }
   turns();
   // A visit goes on from where the last one stopped, so the page never opens twice the same way.
   // It does not open on the name.
   const left = GEO.get('at');
-  if (calm() || !GEO.valid(left) || left.id === NAME.id) {
-    arrange(first, { instant: true, then: () => idle(FIRST) });
-  } else {
+  const usable = GEO.valid(left) && left.id !== NAME.id;
+  const theirs = usable && !wanted && tab.get();
+  if (usable && (theirs || !calm())) {
     measure(left.p);
     left.p.forEach(([x, y, r], i) => { parts[i].x = x; parts[i].y = y; parts[i].r = r; });
     restack((left.order || NAME.order).map((i) => parts[i]));
     parts.forEach(draw);
-    setTimeout(() => { if (!fig && !held.size) arrange(first, { then: () => idle(FIRST) }); }, 260);
+    if (theirs) {
+      // left as the visitor's own, in this tab: it stands as it was
+      fig = THINGS.find((f) => f.id === left.id) || null;
+      moved = !fig;
+      auto = false;
+      turns();
+    } else {
+      setTimeout(() => { if (!fig && !held.size) arrange(first, { then: () => idle(FIRST) }); }, 260);
+    }
+  } else {
+    arrange(first, { instant: true, then: () => idle(FIRST) });
   }
   writeId();
 })();

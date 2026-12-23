@@ -110,6 +110,9 @@
     fit();
   }
   show();
+  // Come to from one thing, the page opens where that thing hangs.
+  const now = wall.querySelector('.now');
+  if (now) now.closest('li').scrollIntoView({ block: 'center' });
 
   window.addEventListener('resize', fit);
   window.addEventListener('pagehide', () => { if (gone.size) GEO.drop(gone); });

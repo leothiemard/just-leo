@@ -28,14 +28,14 @@ const GEO = (() => {
     link: { bars: [...frame(-2, -1.5), [4, 1.5, 90], [1.5, 4, 0]], o: [1.5, 1.5], acc: [4, -1.8, 90] },
     lean: { bars: rows.map((i) => [i * 1.5 + 0.25, 0, 75]), o: [-2, 0], acc: [5.3, -2.4, -15] },
     half: { bars: [...[-2, -1, 0, 1, 2].map((y) => [-2, y, 0]), [3, 0, 90]], o: [0, 0], acc: [4.4, 0, 90] },
-    deck: { bars: rows.map((i) => [i < 0 ? -1 : 3, 2.5, 0]), o: [0, 0], acc: [6.3, 2.5, 0] },
+    plinth: { bars: [2.5, 3.5, 4.5].flatMap((y) => [[-1, y, 0], [3, y, 0]]), o: [1, 0], acc: [6.3, 4.5, 0] },
     legs: { bars: rows.map((i) => [i * 1.5, 2.5, 90 - i * 7.5]), o: [0, -1], acc: [0, -4.4, 0] },
     bug: { bars: [[-2.5, -2, 30], [2.5, -2, -30], [-2.5, 2, -30], [2.5, 2, 30], [-3.5, 0, 0], [3.5, 0, 0]], o: [0, 0], acc: [0, -3.2, 0] },
     weave: { bars: [[0, -1.5, 0], [0, 0, 0], [0, 1.5, 0], [-1.5, 0, 90], [0, 0, 90], [1.5, 0, 90]], o: [1.5, 0], acc: [-3, -2.5, -33] },
-    zigzag: { bars: rows.map((i, k) => [0, i * 1.5, k % 2 ? -45 : 45]), o: [0, 0], acc: [2.6, -4.2, -33] },
-    steps: { bars: rows.map((i) => [i * 1.5 + 0.25, -i, 0]), o: [3.5, 1], acc: [-5, 3.1, 0] },
+    braid: { bars: rows.map((i, k) => [0, i * 1.5, k % 2 ? -45 : 45]), o: [0, 0], acc: [2.6, -4.2, -33] },
+    steps: { bars: rows.map((i) => [i * 1.3, -i, 0]), o: [3, 1], acc: [-4.2, 3.1, 0] },
     star: { bars: [0, 30, 60, 90, 120, 150].map((g) => [0, 0, g]), o: [0, 0], acc: [3.4, -2.6, -33] },
-    bricks: { bars: [[-2.25, -1.5, 0], [2.25, -1.5, 0], [0, 0, 0], [4.5, 0, 0], [-2.25, 1.5, 0], [2.25, 1.5, 0]], o: [0, -4.5], acc: [5.8, -1.5, 0] },
+    bricks: { bars: [[-2.25, -1.5, 0], [2.25, -1.5, 0], [0, 0, 0], [4.5, 0, 0], [-2.25, 1.5, 0], [2.25, 1.5, 0]], o: [0, -4.5], acc: [5.7, -1.5, 0] },
   };
 
   // Every part is opaque and lies on the ones before it. The order runs from the lowest: a bar by its number, o the ring, a the accent.
@@ -47,7 +47,6 @@ const GEO = (() => {
     slats: { bars: rows.map((i) => [i, i * 0.5, 0]), o: [0, 0], acc: [-2.4, 2.4, -33], order: 'ao123456' },
     shelf: { bars: [-3.5, -2.5, -1.5, 1.5, 2.5, 3.5].map((y) => [0, y, 0]), o: [0, 0], acc: [3.3, 0.5, 90], order: 'ao123456' },
     tongue: { bars: [2.5, 2, 1.5, 1, 0.5, 0].map((y) => [0, y, 0]), o: [0, -1], acc: [1, 3.5, 90], order: 'ao123456' },
-    cross: { bars: [[-1.5, -1.5, 45], [1.5, 1.5, 45], [-1.5, 1.5, -45], [1.5, -1.5, -45], [0, 0, 0], [0, 0, 90]], o: [0, 0], acc: [3.6, 0, 90], order: '12o34a56' },
     iris: { bars: spokes([0, 60, 120, 180, 240, 300], 0, 0, 1.3).map((c, i) => [...c, i * 60 + 90]), o: [0, 0], acc: [3.2, -3, -33], order: 'ao123456' },
     heap: { bars: [[-1, 2, 0], [1, 1.5, 15], [-0.5, 0.5, -30], [1, 0, 60], [-1, -1, -60], [0.5, -2, 15]], o: [1, -0.5], acc: [-2.8, 0.4, 75], order: '1a2o3456' },
   };
@@ -56,10 +55,10 @@ const GEO = (() => {
   const thing = ({ bars, o, acc, order = MARKS }) => ({ p: [...bars, [...o, 0], acc], order: [...order].map((c) => MARKS.indexOf(c)) });
   const THINGS = Object.values(solid ? SOLID : CUT).map(thing);
 
-  // The name has its own places on the page, and others on a tall screen. The E has a stem, a bar like the others,
-  // standing between its arms and the L.
-  const NAME = thing({ bars: [[-8, 0.5, 90], [-6.5, 3, 0], [-2.5, 1, 90], [0, -1, 0], [0, 1, 0], [0, 3, 0]], o: [6, 1], acc: [0.4, -2.98, -33] });
-  NAME.tall = thing({ bars: [[-4.5, -3.5, 90], [-3, -1, 0], [0.5, -3, 90], [3, -5, 0], [3, -3, 0], [3, -1, 0]], o: [-2.5, 3], acc: [3.4, -6.98, -33] }).p;
+  // The name has its own places on the page, and others on a tall screen. The E is built the way the L is:
+  // a stem standing on its lowest bar, with two more bars beside it.
+  const NAME = thing({ bars: [[-8, 0.5, 90], [-6.5, 3, 0], [-2.5, 0.5, 90], [0, -1, 0], [0, 1, 0], [-1, 3, 0]], o: [6, 1], acc: [0.4, -2.98, -33] });
+  NAME.tall = thing({ bars: [[-4.5, -3.5, 90], [-3, -1, 0], [0.5, -3.5, 90], [3, -5, 0], [3, -3, 0], [2, -1, 0]], o: [-2.5, 3], acc: [3.4, -6.98, -33] }).p;
 
   function bounds(p) {
     let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;

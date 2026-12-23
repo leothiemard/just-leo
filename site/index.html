@@ -12,7 +12,7 @@
 <link rel="preload" href="fonts/instrument-sans.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/jetbrains-mono.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23ecebe6'/%3E%3Cpath d='M7 14h18v4H7zm0 8h18v4H7z' fill='%23131312'/%3E%3Cpath d='M12 9.5l9-6 2.2 3.3-9 6z' fill='%232447ff'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css?v=9">
+<link rel="stylesheet" href="style.css?v=11">
 </head>
 <body class="page">
 
@@ -27,7 +27,7 @@
       <a href="https://www.linkedin.com/in/leothiemard/">LinkedIn</a>
       <a href="https://github.com/leothiemard">GitHub</a>
       <a href="https://www.are.na/leo-thiemard">Are.na</a>
-      <button class="theme" type="button" aria-label="Dark page" aria-pressed="false" hidden></button>
+      <button class="theme" type="button" aria-label="Dark mode" aria-pressed="false" hidden></button>
     </nav>
   </div>
 
@@ -36,10 +36,15 @@
   <p id="turns" hidden>R turns it.</p>
 
   <noscript>
-    <svg class="still" viewBox="-8.5 -5 17 9.5" role="img" aria-label="Six bars, a ring and an accent">
-      <path d="M-7.5-2h4v6h-4z"/>
-      <circle cx="5" cy="1" r="2" fill="none" stroke-width="1"/>
-      <path class="a" d="M-2.5 2.7h2.1v.8h-2.1z"/>
+    <svg class="still" viewBox="-9 -5.6 18 11.2" role="img" aria-label="Six bars around a ring, and an accent">
+      <rect x="-2" y="-.5" width="4" height="1" transform="translate(0.000 3.964) rotate(0)"/>
+      <rect x="-2" y="-.5" width="4" height="1" transform="translate(-3.433 1.982) rotate(60)"/>
+      <rect x="-2" y="-.5" width="4" height="1" transform="translate(-3.433 -1.982) rotate(120)"/>
+      <rect x="-2" y="-.5" width="4" height="1" transform="translate(-0.000 -3.964) rotate(0)"/>
+      <rect x="-2" y="-.5" width="4" height="1" transform="translate(3.433 -1.982) rotate(60)"/>
+      <rect x="-2" y="-.5" width="4" height="1" transform="translate(3.433 1.982) rotate(120)"/>
+      <circle r="2" fill="none" stroke-width="1"/>
+      <rect class="a" x="-1.05" y="-.4" width="2.1" height=".8" transform="translate(4.6 -3.7) rotate(-33)"/>
     </svg>
   </noscript>
 
@@ -51,13 +56,14 @@
 
   <div class="words foot">
     <p class="line" id="line">I like to <span id="build">build</span> things.</p>
+    <p class="keys" id="keys" hidden>Arrow keys move, R turns</p>
     <a class="id" id="id" href="gallery.html" hidden></a>
   </div>
 
   <p class="visually-hidden" id="say" aria-live="polite"></p>
 </main>
 
-<script src="parts.js?v=9"></script>
-<script src="main.js?v=6"></script>
+<script src="parts.js?v=12"></script>
+<script src="main.js?v=9"></script>
 </body>
 </html>
