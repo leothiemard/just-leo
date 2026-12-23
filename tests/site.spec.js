@@ -199,9 +199,9 @@ test('the way out of the gallery is in sight wherever it opens', async ({ page }
 });
 
 test('the name, the disc and the way out are where the home page has its name, disc and links', async ({ page }) => {
-  // from the left for the name, from the right for the others: a scroll bar may take room on one page only
+  // from the edges of the window: a scroll bar may take room on one page only
   const places = (last) => page.evaluate((last) => {
-    const wide = document.documentElement.clientWidth;
+    const wide = window.innerWidth;
     const box = (el) => el.getBoundingClientRect();
     const text = document.createRange();
     text.selectNodeContents(document.querySelector('h1:not(.visually-hidden), .home'));
@@ -350,6 +350,27 @@ test.describe('beside a scroll bar that takes room, as on Windows', () => {
       const wall = document.getElementById('wall').getBoundingClientRect();
       return document.documentElement.clientWidth - wall.right - wall.left;
     })).toBeGreaterThanOrEqual(0);
+  });
+
+  test('the scroll bar of the gallery does not move the disc or the way out', async ({ page }) => {
+    await page.addInitScript(() => {
+      const sheet = new CSSStyleSheet();
+      sheet.replaceSync('::-webkit-scrollbar { width: 15px; }');
+      document.adoptedStyleSheets = [sheet];
+    });
+    const rights = (...names) => page.evaluate((names) => names.map((name) => document.querySelector(name).getBoundingClientRect().right), names);
+    for (const width of [1280, 700]) {
+      await page.setViewportSize({ width, height: 800 });
+      await page.goto('/');
+      await page.evaluate(() => document.fonts.ready);
+      const home = await rights('.theme', '.links a:last-of-type');
+      await page.goto('/gallery');
+      expect(await page.evaluate(() => window.innerWidth - document.documentElement.clientWidth)).toBe(15);
+      const there = await rights('.theme', '.close');
+      for (const i of [0, 1]) expect(Math.abs(there[i] - home[i]), `at ${width} px`).toBeLessThan(0.75);
+      // and nothing sticks out to the side
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+    }
   });
 
   test('a gallery that needs no scroll bar leaves no room for one', async ({ page }) => {
